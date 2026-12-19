@@ -1,0 +1,29 @@
+{
+  "name": "workout-log",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p .",
+    "icons": "node scripts/make-icons.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource/figtree": "^5.3.1",
+    "@supabase/supabase-js": "^2.109.0",
+    "barcode-detector": "^3.2.6",
+    "dexie": "^4.4.7",
+    "preact": "^11.3.0",
+    "zxing-wasm": "^3.1.9"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "typescript": "~5.9",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,207 @@
+# Workout Log
+
+A personal workout, cardio and meal log that installs on your phone. It's a static
+web app on GitHub Pages; your data lives in your own Supabase project, readable only
+by your account.
+
+**Status: all 5 build steps done.** Sign-in, offline app shell, sync, bike and walk
+logging, strength workouts, food logging, trends and CSV export work.
+
+### Trends (History → Trends)
+
+One time range (4 weeks to 1 year) scopes every card:
+
+- **Weight**: a smoothed trend line over the raw weigh-ins. Each day moves the trend 10%
+  toward the scale, so water swings don't hide the real direction. Also shows the change
+  over the period and a kg/week rate fitted to the weigh-ins. Weigh in from Today.
+- **Calories**: food eaten per day (per week, averaged, for 6 months and longer), with
+  your target as a dashed line. Days with nothing logged are left blank instead of
+  counted as 0 kcal, and the averages only use logged days.
+- **Strength**: workouts and hard sets per week, plus weekly sets per muscle. A set counts
+  1 for the muscles an exercise targets and 0.5 for the ones that assist; warm-ups don't
+  count.
+- **Bike power**: average watts per ride, with best, average and how your latest rides
+  compare with your first ones in the period.
+
+Every chart can be touched or hovered for exact values, and has a "Show as table" view.
+
+### Export (Settings → Export)
+
+CSV files, UTF-8, which open in a spreadsheet:
+
+- **Strength** in Strong's column order: `Date, Workout Name, Duration, Exercise Name,
+  Set Order, Weight, Reps, Distance, Seconds, Notes, Workout Notes, RPE`. There is one row
+  per completed set, weights in kg and distance in km, and warm-up sets are numbered `W`.
+  Hevy and most other trackers import this format. The header comes from users' posts,
+  not from Strong's own documentation, so check one import before relying on it.
+- **Rides and walks**, **food log** and **weight**, each in their own file.
+
+On iPhone the file opens the share sheet (save to Files, AirDrop and so on); elsewhere it
+downloads.
+
+### Food
+
+- **Scanning:** the camera reads EAN-13, EAN-8 and UPC codes. Android Chrome has a
+  built-in barcode detector; on iPhone the app loads ZXing compiled to WebAssembly
+  (about 420 KB, from this app, not a CDN) the first time you scan, then keeps it
+  cached. A code must read the same in two frames and pass its check digit, which
+  weeds out misreads. You can also type the numbers.
+- **Lookup:** foods you have scanned before come from your phone, even offline. New
+  barcodes are looked up on [Open Food Facts](https://world.openfoodfacts.org), and the
+  product is saved to your foods. Not found? Enter it once from the label (per 100 g or
+  per serving) and it is saved for next time.
+- **Search:** your saved foods as you type; Open Food Facts when you tap Search (its
+  limit is 10 searches a minute, so it never searches on each keystroke).
+- **Logging:** grams or a portion (a serving, a whole small pack, or portions you add),
+  per meal and day. Recent foods remember the amount you had last time, for one-tap
+  logging. Quick add takes just calories. An empty meal offers to copy the same meal
+  from the day before.
+- **Budget:** set daily calorie and protein targets in Settings. Calories burned in
+  logged workouts are added to the day, so a 300 kcal ride means 300 kcal more to eat.
+- A food with a barcode gets an id derived from that barcode, so scanning the same new
+  product on two phones gives one row, not a sync conflict.
+
+### Strength workouts
+
+- **Exercises:** the 887 exercises of free-exercise-db 1.1.0 ship with the app
+  (`public/data/exercises.json`), so search works offline. Pictures load from jsDelivr
+  and are cached after the first view. Add your own exercises from the picker.
+- **Routines:** saved lists of exercises with target sets, reps and a starting weight.
+- **Logging:** each set shows what you did last time. Ticking an empty set copies those
+  numbers. Tap the set number to mark it warm-up (W), drop (D) or failure (F). Ticking
+  starts the rest timer (90 s; ±15 changes it and is remembered). A set that beats your
+  best estimated 1RM (Epley) is marked **Record**.
+- **Calories:** 2024 Compendium MET × body weight × duration, with active kcal using
+  MET − 1. The app suggests the session type from your pace, effort and exercises; you
+  can change it before saving.
+
+### Calculations (`src/calc/`, unit tested)
+
+- **Bike:** average W = console kcal × 4184 × efficiency ÷ seconds (efficiency 24% by
+  default, adjustable in Settings). Active kcal = console kcal − 1 kcal per kg per hour.
+  An ACSM cycling estimate is shown alongside as a cross-check.
+- **Walk:** ACSM walking equation, VO₂ = 3.5 + 0.1·S + 1.8·S·grade, with grade =
+  climb ÷ distance. Active kcal leaves out the resting 3.5. Speeds outside 3–6 km/h
+  are flagged, and the 2024 Compendium value is shown instead.
+
+### Sync (`src/db/sync.ts`)
+
+Every write goes to IndexedDB plus an outbox, in one transaction. Sync pushes the
+outbox (upsert, without `updated_at`, so the server clock stamps it), then pulls each
+table's rows changed since that table's cursor. Rows with unpushed local edits keep
+the local version. Sync runs on start, 1.5 s after a write, when the phone comes back
+online, when the app returns to the foreground, and every 5 minutes.
+
+## How it fits together
+
+| Piece | Where | Public? |
+| --- | --- | --- |
+| App code, icons, manifest | GitHub Pages | Yes. It contains no data and no secrets. |
+| Your rows | Supabase Postgres | No. Row-level security allows `user_id = auth.uid()` only. |
+| Working copy of your rows | IndexedDB on the phone | Only on your phone. The app reads and writes here first, so it works offline. |
+
+The Supabase **publishable (anon) key** ends up in the bundle. That's by design: on
+its own it can't read anything, because every table has row-level security.
+
+## One-time setup
+
+### 1. Supabase (about 10 minutes)
+
+1. Create a free project at supabase.com.
+2. **SQL Editor** → paste and run [`supabase/schema.sql`](supabase/schema.sql).
+   If you ran it before build step 3, also run
+   [`supabase/migrations/002_sets_done.sql`](supabase/migrations/002_sets_done.sql).
+   [`003_fk_indexes.sql`](supabase/migrations/003_fk_indexes.sql) adds indexes to
+   databases set up before the trends step; it's optional, for speed only.
+   Settings → Status tells you if it is missing.
+3. **Authentication → Users → Add user → Create new user**. Enter your email,
+   tick *Auto confirm user*. You won't need the password.
+4. **Authentication → Sign In / Providers**: turn off **Allow new users to sign up**.
+   The app already refuses to create accounts; this closes the door on the server too.
+5. **Authentication → Emails → Magic Link** template: make the email show the code,
+   for example `<p>Your code: <b>{{ .Token }}</b></p>`. The app signs in with
+   the code, never the link. On iPhone a link would open in Safari, which keeps its
+   storage apart from the installed app.
+6. **Project Settings → API Keys**: copy the **Project URL** and the
+   **publishable key** (older projects call it the *anon public* key).
+
+Supabase's built-in email sender only sends a few emails an hour. That's plenty for one
+person signing in now and then.
+
+### 2. Run it locally
+
+```powershell
+Copy-Item .env.example .env.local   # then paste in the URL and key
+npm install
+npm run dev
+```
+
+With no `.env.local`, the dev server still starts and offers **Look around without
+signing in**. That button is left out of production builds.
+
+### 3. GitHub Pages
+
+1. Create a repository and push this folder to `main`. On a free GitHub plan the
+   repository must be **public** for Pages. That's fine: the code holds no secrets.
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. **Settings → Secrets and variables → Actions → Variables** tab → add
+   `SUPABASE_URL` and `SUPABASE_KEY`.
+4. Push, or run the **Deploy to GitHub Pages** workflow by hand. The site appears at
+   `https://<user>.github.io/<repo>/`.
+5. Optional: in Supabase **Authentication → URL Configuration**, set the Site URL to
+   that address.
+
+### 4. Put it on your phone
+
+- **Android (Chrome):** open the site → menu ⋮ → **Install app**.
+- **iPhone (Safari):** open the site → Share → **Add to Home Screen**.
+
+Open it from the home screen, enter your email, then type the 6-digit code from
+the email. You stay signed in after that. **Settings** in the app checks that the
+database, storage and install are all set up.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server with hot reload |
+| `npm run build` | Type-check, then build to `dist/` |
+| `npm run preview` | Serve the built `dist/` locally |
+| `npm test` | Run the calculation unit tests |
+| `npm run icons` | Redraw the app icons in `public/icons/` |
+
+On Windows, keep the project in a short path such as `C:\code\workout-log`. Very long
+paths break `npm run build` (the 260-character path limit).
+
+## Layout
+
+```
+src/
+  main.tsx            entry: fonts, styles, service worker
+  app.tsx             auth gate, header, tab bar, update and offline banners
+  lib/supabase.ts     client; null when the build has no settings
+  lib/auth.ts         email-code sign-in, offline session fallback
+  lib/router.ts       hash routes (#/today, #/train, …), safe on Pages
+  lib/device.ts       service worker updates, online state, persistent storage
+  lib/rest.ts         rest timer (vibrate + beep)
+  food/               Open Food Facts client, nutrition maths, barcode scanner
+  db/food.ts          foods, the food log, recent foods, search
+  db/trends.ts        trend queries, weigh-ins, CSV export
+  trends/             trend maths (tested) and the SVG chart components
+  calc/               bike, walk and strength formulas, with tests
+  exercises/          catalog loading, filters, set formatting
+  db/strength.ts      workouts, sets, routines, history and records
+  db/types.ts         row types mirroring schema.sql
+  db/local.ts         Dexie (IndexedDB) tables + outbox for sync
+  views/              Today, Train, Workout, Exercises, Cardio, Food, Scan, History,
+                      Trends, Settings, SignIn
+supabase/schema.sql   tables, RLS, updated_at triggers, grants
+supabase/migrations/  changes for databases set up with an older schema
+scripts/make-icons.mjs  dependency-free PNG icon generator
+```
+
+## Data sources and licences
+
+- Food: [Open Food Facts](https://world.openfoodfacts.org), ODbL. Credited on the Food tab and in Settings.
+- Barcode reading on iPhone: [barcode-detector](https://github.com/Sec-ant/barcode-detector) and [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), built on zxing-cpp (Apache-2.0).
+- Exercises: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), public domain (images may not be).
