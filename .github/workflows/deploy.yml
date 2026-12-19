@@ -33,6 +33,9 @@ jobs:
           # Both end up in the public bundle by design; RLS protects the data.
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           VITE_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
+          # Project Hub error reports; also public by design. Unset means no reports.
+          VITE_HUB_INGEST_KEY: ${{ vars.HUB_INGEST_KEY }}
+          VITE_APP_RELEASE: ${{ github.sha }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

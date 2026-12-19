@@ -162,6 +162,9 @@ signing in**. That button is left out of production builds.
    `https://<user>.github.io/<repo>/`.
 5. Optional: in Supabase **Authentication → URL Configuration**, set the Site URL to
    that address.
+6. Optional: to send uncaught errors to Project Hub, add a `HUB_INGEST_KEY` variable with
+   the `workout-log` project's ingest key from the hub's settings page. Like the Supabase
+   key it ends up in the public bundle; all it allows is sending error reports.
 
 ### 4. Put it on your phone
 
