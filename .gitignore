@@ -4,3 +4,4 @@ dev-dist
 .env.local
 .env.*.local
 *.log
+.claude/

@@ -65,7 +65,7 @@ export const getEntry = async (id: string) => {
 const MEAL_TIME: Record<Meal, [number, number]> = { breakfast: [8, 0], lunch: [12, 30], snack: [15, 30], dinner: [19, 0] }
 
 /** Now for today; a typical time of that meal for another day. */
-function eatenAt(date: string, meal: Meal): string {
+export function eatenAt(date: string, meal: Meal): string {
   if (date === localDate()) return now()
   const [y, m, d] = date.split('-').map(Number)
   const [h, min] = MEAL_TIME[meal]
@@ -151,10 +151,14 @@ export async function recentFoods(limit = 30): Promise<RecentFood[]> {
   entries.sort((a, b) => b.eaten_at.localeCompare(a.eaten_at))
   const seen = new Map<string, { last: Amount; count: number }>()
   for (const e of entries) {
-    if (e.deleted_at || !e.food_id || e.grams == null) continue
-    const s = seen.get(e.food_id)
-    if (s) s.count++
-    else seen.set(e.food_id, { last: { grams: e.grams, portion_label: e.portion_label ?? null }, count: 1 })
+    if (e.deleted_at) continue
+    // Ingredients of a logged meal count as eating that food too.
+    const uses = e.food_id && e.grams != null ? [{ id: e.food_id, grams: e.grams, portion_label: e.portion_label ?? null }] : (e.items ?? []).map((i) => ({ id: i.food_id, grams: i.grams, portion_label: i.portion_label }))
+    for (const u of uses) {
+      const s = seen.get(u.id)
+      if (s) s.count++
+      else seen.set(u.id, { last: { grams: u.grams, portion_label: u.portion_label }, count: 1 })
+    }
   }
   const ids = [...seen.keys()].slice(0, limit)
   const foods = await db.foods.bulkGet(ids)

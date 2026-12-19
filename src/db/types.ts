@@ -50,6 +50,8 @@ export interface Food extends Row {
   salt_100g?: number | null
   portions: Portion[]
   off_raw?: unknown
+  /** Starred: shown first when adding food or building a meal. */
+  favorite?: boolean
 }
 
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack'
@@ -67,6 +69,37 @@ export interface FoodLogEntry extends Row {
   carbs_g?: number | null
   fat_g?: number | null
   fiber_g?: number | null
+  /** Set when the entry is a saved meal; items is what went into it that time. */
+  recipe_id?: string | null
+  items?: LoggedItem[] | null
+}
+
+/** One ingredient of a logged meal, frozen at logging time. */
+export interface LoggedItem {
+  food_id: string
+  name: string
+  grams: number
+  portion_label: string | null
+  kcal: number
+  protein_g: number | null
+  carbs_g: number | null
+  fat_g: number | null
+  fiber_g: number | null
+}
+
+/** A saved meal ("recipe" in the database, so it never gets confused with breakfast/lunch). */
+export interface Recipe extends Row {
+  name: string
+  notes?: string | null
+  position?: number | null
+}
+
+export interface RecipeItem extends Row {
+  recipe_id: string
+  food_id: string
+  position: number
+  grams: number
+  portion_label?: string | null
 }
 
 export type Tracking =
@@ -167,6 +200,8 @@ export const SYNCED_TABLES = [
   'profile',
   'body_metrics',
   'foods',
+  'recipes',
+  'recipe_items',
   'food_log',
   'exercises_custom',
   'routines',

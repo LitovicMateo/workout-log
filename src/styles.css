@@ -481,3 +481,29 @@ a.tile.link:active { background: var(--panel); }
 .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .export-grid .btn { font-size: 14px; padding: 0 10px; }
 .range-note { margin: -6px 0 0; }
+
+/* ---------- Meals and favorites ---------- */
+.grow { flex: 1; min-width: 0; }
+.icon-btn.star { color: var(--muted); }
+.icon-btn.star.on { color: var(--amber); }
+.icon-btn.small { width: 36px; height: 36px; font-size: 20px; flex: none; }
+.picker-head { display: flex; align-items: center; gap: 12px; }
+.suggest { display: grid; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 600 14px Figtree, system-ui, sans-serif; cursor: pointer;
+}
+.chip svg { color: var(--amber); }
+.ing-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.list .ing-row:first-child { border-top: 0; }
+.ing-row.off .ing-main, .ing-row.off .food-kcal { opacity: .45; }
+.ing-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.ing-main > b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ing-amount { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px; }
+.ing-amount input, .ing-amount select {
+  min-height: 40px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); font: 600 15px Figtree, system-ui, sans-serif; min-width: 0;
+}
+.ing-check { width: 22px; height: 22px; accent-color: var(--green); flex: none; }
+.meal-totals { display: grid; gap: 10px; }

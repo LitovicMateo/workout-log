@@ -11,6 +11,7 @@ import { Settings } from './views/Settings'
 import { History, Today } from './views/Activities'
 import { Trends } from './views/Trends'
 import { FoodAdd, FoodDay, FoodEdit, FoodItem } from './views/Food'
+import { MealEdit, MealLog, MealsList } from './views/Meals'
 import { Scan } from './views/Scan'
 import { RoutineEditor, Train } from './views/Train'
 import { WorkoutView } from './views/WorkoutView'
@@ -42,6 +43,9 @@ const TITLES: Record<Route, string> = {
   'food-item': 'Log food',
   'food-entry': 'Edit entry',
   'food-edit': 'Food',
+  meals: 'Meals',
+  'meal-edit': 'Edit meal',
+  'meal-log': 'Log meal',
 }
 
 /** Sub-screens get a back button and keep their tab lit. */
@@ -56,6 +60,9 @@ const PARENT: Partial<Record<Route, Route>> = {
   'food-item': 'food',
   'food-entry': 'food',
   'food-edit': 'food',
+  meals: 'food',
+  'meal-edit': 'food',
+  'meal-log': 'food',
 }
 
 type SignedIn = Extract<AuthState, { status: 'in' }>
@@ -95,6 +102,8 @@ function Shell({ auth, sync }: { auth: SignedIn; sync: boolean }) {
         ? 'Add exercises'
         : route === 'food-edit'
           ? param?.startsWith('new') ? 'New food' : 'Edit food'
+          : route === 'meal-edit'
+          ? param === 'new' ? 'New meal' : 'Edit meal'
           : route === 'food-entry' && param === 'quick'
             ? 'Quick add'
             : TITLES[route]
@@ -146,6 +155,9 @@ function Shell({ auth, sync }: { auth: SignedIn; sync: boolean }) {
         {route === 'food-item' && param && <FoodItem key={param} foodId={param} />}
         {route === 'food-entry' && param && <FoodItem key={param} entryId={param} />}
         {route === 'food-edit' && param && <FoodEdit key={param} param={param} />}
+        {route === 'meals' && <MealsList />}
+        {route === 'meal-edit' && param && <MealEdit key={param} param={param} />}
+        {route === 'meal-log' && param && <MealLog key={param} recipeId={param} />}
       </main>
 
       <RestBar />

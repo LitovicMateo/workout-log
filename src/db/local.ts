@@ -7,6 +7,8 @@ import type {
   FoodLogEntry,
   OutboxItem,
   Profile,
+  Recipe,
+  RecipeItem,
   Routine,
   RoutineExercise,
   Workout,
@@ -24,6 +26,8 @@ class LocalDB extends Dexie {
   body_metrics!: Table<BodyMetric, string>
   foods!: Table<Food, string>
   food_log!: Table<FoodLogEntry, string>
+  recipes!: Table<Recipe, string>
+  recipe_items!: Table<RecipeItem, string>
   exercises_custom!: Table<CustomExercise, string>
   routines!: Table<Routine, string>
   routine_exercises!: Table<RoutineExercise, string>
@@ -50,6 +54,11 @@ class LocalDB extends Dexie {
       cardio: 'workout_id, updated_at',
       outbox: '++seq, table',
       meta: 'key',
+    })
+    // Saved meals. Only new tables: existing data is untouched by the upgrade.
+    this.version(2).stores({
+      recipes: 'id, updated_at',
+      recipe_items: 'id, recipe_id, food_id, updated_at',
     })
   }
 }

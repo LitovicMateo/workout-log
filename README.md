@@ -56,6 +56,15 @@ downloads.
   per meal and day. Recent foods remember the amount you had last time, for one-tap
   logging. Quick add takes just calories. An empty meal offers to copy the same meal
   from the day before.
+- **Favorites:** star a food on its page. Favorites sit at the top of Add food with
+  one-tap logging at the amount you had last time; foods you eat often but haven't
+  starred are suggested underneath.
+- **Meals:** combine foods into a saved meal (Add food → Create a meal), with the amounts
+  you usually have. One tap logs the whole meal as a single row on the day; open it to
+  untick what you skipped or change an amount just for that time. A logged meal keeps
+  its own copy of the ingredients, so editing the saved meal later never changes past
+  days. In the database a saved meal is a `recipe`, so it can't be confused with the
+  breakfast/lunch slot.
 - **Budget:** set daily calorie and protein targets in Settings. Calories burned in
   logged workouts are added to the day, so a 300 kcal ride means 300 kcal more to eat.
 - A food with a barcode gets an id derived from that barcode, so scanning the same new
@@ -113,6 +122,9 @@ its own it can't read anything, because every table has row-level security.
    [`supabase/migrations/002_sets_done.sql`](supabase/migrations/002_sets_done.sql).
    [`003_fk_indexes.sql`](supabase/migrations/003_fk_indexes.sql) adds indexes to
    databases set up before the trends step; it's optional, for speed only.
+   [`004_meals_favorites.sql`](supabase/migrations/004_meals_favorites.sql) adds
+   favorites and saved meals to databases set up before that feature. Run it before
+   deploying the version that has them, or syncing fails.
    Settings → Status tells you if it is missing.
 3. **Authentication → Users → Add user → Create new user**. Enter your email,
    tick *Auto confirm user*. You won't need the password.

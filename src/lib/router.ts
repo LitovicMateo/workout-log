@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 
 // Hash routes (#/train, #/cardio/bike, #/cardio/<id>) work on GitHub Pages
 // without any 404 redirect tricks.
-export const ROUTES = ['today', 'train', 'food', 'history', 'settings', 'cardio', 'workout', 'exercises', 'exercise', 'routine', 'scan', 'food-add', 'food-item', 'food-entry', 'food-edit'] as const
+export const ROUTES = ['today', 'train', 'food', 'history', 'settings', 'cardio', 'workout', 'exercises', 'exercise', 'routine', 'scan', 'food-add', 'food-item', 'food-entry', 'food-edit', 'meals', 'meal-edit', 'meal-log'] as const
 export type Route = (typeof ROUTES)[number]
 export interface Location {
   route: Route

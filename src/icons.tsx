@@ -78,3 +78,10 @@ export const IconWalk = (p: P) => (
     <path d="M9 21l2.5-6 2.5 2v4M11.5 15l1-5.5 3 3h3M12.5 9.5l-3 1.5-1.5 3" />
   </Svg>
 )
+
+/** Outline when off; filled with the current colour when on. */
+export const IconStar = ({ on, ...p }: P & { on?: boolean }) => (
+  <Svg {...p}>
+    <path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill={on ? 'currentColor' : 'none'} />
+  </Svg>
+)

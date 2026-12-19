@@ -24,7 +24,10 @@ import { addDays, dayName, getTarget, setTarget, type FoodTarget } from '../food
 import { int, num, one } from '../calc/format'
 import { go, href } from '../lib/router'
 import { useOnline } from '../lib/device'
-import { IconScan } from '../icons'
+import { IconScan, IconStar } from '../icons'
+import { favoriteFoods, lastAmounts, logMeal, loggedItems, savedMeals, setFavorite, suggestedFavorites, type SavedMeal } from '../db/meals'
+import { startAmount, gramsOf } from '../food/meals'
+import { MealEntry, MealRow } from './Meals'
 import type { Food, FoodLogEntry, Meal, Portion } from '../db/types'
 
 /* ---------- Food tab: one day ---------- */
@@ -93,7 +96,11 @@ export function FoodDay({ date }: { date: string | null }) {
               <a key={e.id} class="food-row" href={href('food-entry', e.id)}>
                 <span class="food-text">
                   <b>{e.name}</b>
-                  <span class="muted">{entryAmount(e, e.food_id ? foods.get(e.food_id) : undefined) || 'Quick add'}</span>
+                  <span class="muted">
+                    {e.items?.length
+                      ? `Meal · ${e.items.length} ingredient${e.items.length === 1 ? '' : 's'}`
+                      : entryAmount(e, e.food_id ? foods.get(e.food_id) : undefined) || 'Quick add'}
+                  </span>
                 </span>
                 <span class="food-kcal">{int(e.kcal)}</span>
               </a>
@@ -191,6 +198,10 @@ export function FoodAdd() {
   const online = useOnline()
   const recent = useLive(() => recentFoods(), [], null as RecentFood[] | null)
   const local = useLive(() => searchLocal(q), [q], [] as Food[])
+  const meals = useLive(savedMeals, [], [] as SavedMeal[])
+  const favorites = useLive(favoriteFoods, [], [] as Food[])
+  const suggested = useLive(() => suggestedFavorites(), [], [] as Food[])
+  const last = useLive(lastAmounts, [], new Map() as Awaited<ReturnType<typeof lastAmounts>>)
 
   function pickMeal(meal: Meal) {
     const t = { ...target, meal }
@@ -220,6 +231,18 @@ export function FoodAdd() {
   async function quickLog(r: RecentFood) {
     await logFood(r.food, r.last, target.meal, target.date)
     setAdded(new Set(added).add(r.food.id))
+  }
+
+  /** A favorite goes in at the amount you had last time, or its usual serving. */
+  async function logFavorite(f: Food) {
+    const prev = last.get(f.id)
+    await logFood(f, prev ?? gramsOf(f, startAmount(f)), target.meal, target.date)
+    setAdded(new Set(added).add(f.id))
+  }
+
+  async function quickMeal(m: SavedMeal) {
+    await logMeal({ id: m.recipe.id, name: m.recipe.name }, loggedItems(m), target.meal, target.date)
+    setAdded(new Set(added).add(m.recipe.id))
   }
 
   async function openProduct(p: OffProduct) {
@@ -276,11 +299,71 @@ export function FoodAdd() {
       )}
 
       {!typing && (
-        <section class="stack">
+        <section class="stack tight">
+          <div class="section-head">
+            <h3 class="list-title">Meals</h3>
+            <a class="link small" href={href(meals.length ? 'meals' : 'meal-edit', meals.length ? undefined : 'new')}>
+              {meals.length ? 'All meals' : 'Create a meal'}
+            </a>
+          </div>
+          {meals.length ? (
+            <div class="list">
+              {meals.slice(0, 5).map((m) => (
+                <MealRow key={m.recipe.id} m={m} done={added.has(m.recipe.id)} onAdd={() => quickMeal(m)} addLabel={`Add ${m.recipe.name} to ${mealLabel(target.meal)}`} />
+              ))}
+            </div>
+          ) : (
+            <p class="muted">Combine foods you eat together, like your usual breakfast, and log them in one tap.</p>
+          )}
+        </section>
+      )}
+
+      {!typing && (
+        <section class="stack tight">
+          <h3 class="list-title">Favorites</h3>
+          {favorites.length > 0 && (
+            <div class="list">
+              {favorites.map((f) => {
+                const amt = last.get(f.id) ?? gramsOf(f, startAmount(f))
+                const done = added.has(f.id)
+                return (
+                  <div key={f.id} class="food-row">
+                    <a class="food-text" href={href('food-item', f.id)}>
+                      <b>{f.name}</b>
+                      <span class="muted">
+                        {entryAmount(amt, f)} · {int(forGrams(f, amt.grams).kcal)} kcal
+                      </span>
+                    </a>
+                    <button class={`check${done ? ' on' : ''}`} onClick={() => logFavorite(f)} disabled={f.kcal_100g == null} aria-label={done ? `${f.name} added` : `Add ${f.name} to ${mealLabel(target.meal)}`}>
+                      {done ? '✓' : '+'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {!favorites.length && <p class="muted">Tap the star on a food's page to keep it here.</p>}
+          {suggested.length > 0 && (
+            <div class="suggest">
+              <span class="muted small">You eat these often. Star them:</span>
+              <div class="chips">
+                {suggested.map((f) => (
+                  <button key={f.id} class="chip" onClick={() => setFavorite(f, true)} aria-label={`Add ${f.name} to favorites`}>
+                    <IconStar width="16" height="16" /> {f.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {!typing && (
+        <section class="stack tight">
           <h3 class="list-title">Recent</h3>
           {recent && !recent.length && <p class="muted">Foods you log show up here, with the amount you had last time, for one-tap logging.</p>}
           <div class="list">
-            {recent?.map((r) => {
+            {recent?.filter((r) => !r.food.favorite).map((r) => {
               const n = forGrams(r.food, r.last.grams)
               const done = added.has(r.food.id)
               return (
@@ -310,6 +393,11 @@ export function FoodAdd() {
         <a class="btn" href={href('food-edit', 'new')}>
           Create a food
         </a>
+        <a class="btn" href={href('meal-edit', 'new')}>
+          Create a meal
+        </a>
+      </div>
+      <div class="stack">
         <a class="btn" href={href('food-entry', 'quick')}>
           Quick add kcal
         </a>
@@ -318,7 +406,7 @@ export function FoodAdd() {
   )
 }
 
-function MealPicker({ value, onChange, date }: { value: Meal; onChange: (m: Meal) => void; date: string }) {
+export function MealPicker({ value, onChange, date }: { value: Meal; onChange: (m: Meal) => void; date: string }) {
   return (
     <div class="stack tight">
       <div class="segmented" role="group" aria-label={`Meal, ${dayName(date)}`}>
@@ -345,7 +433,7 @@ function FoodRow({ food, onOpen }: { food: Food; onOpen: () => void }) {
   )
 }
 
-function Thumb({ src }: { src?: string | null }) {
+export function Thumb({ src }: { src?: string | null }) {
   return src ? <img class="thumb" src={src} alt="" loading="lazy" /> : <span class="thumb blank" aria-hidden="true" />
 }
 
@@ -379,6 +467,7 @@ export function FoodItem({ foodId, entryId }: { foodId?: string; entryId?: strin
         <p class="muted">It was deleted, or hasn't synced to this phone yet.</p>
       </div>
     )
+  if (data.entry?.items?.length) return <MealEntry entry={data.entry} />
   if (!data.food) return <QuickAdd entry={data.entry} />
   return <LogForm key={data.entry?.id ?? data.food.id} food={data.food} entry={data.entry} last={data.last} />
 }
@@ -433,10 +522,19 @@ function LogForm({ food, entry, last }: { food: Food; entry: FoodLogEntry | null
     <form class="stack" onSubmit={onSave}>
       <div class="food-head">
         <Thumb src={food.image_url} />
-        <div>
+        <div class="grow">
           <h2>{food.name}</h2>
           <span class="muted">{[food.brand, food.barcode].filter(Boolean).join(' · ')}</span>
         </div>
+        <button
+          type="button"
+          class={`icon-btn star${food.favorite ? ' on' : ''}`}
+          aria-pressed={!!food.favorite}
+          aria-label={food.favorite ? 'Remove from favorites' : 'Add to favorites'}
+          onClick={() => setFavorite(food, !food.favorite)}
+        >
+          <IconStar on={!!food.favorite} />
+        </button>
       </div>
 
       {food.kcal_100g == null && (
