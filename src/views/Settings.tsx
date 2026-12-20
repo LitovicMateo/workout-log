@@ -9,6 +9,8 @@ import { runSync, useSyncStatus, type SyncStatus } from '../db/sync'
 import { save } from '../db/write'
 import { num } from '../calc/format'
 import { isStandalone, requestPersistentStorage, useOnline } from '../lib/device'
+import { clearTodoist } from '../lib/todoist'
+import { TodoistSettings } from './TodoistSettings'
 
 type Check = { state: 'checking' | 'ok' | 'warn' | 'bad'; text: string }
 
@@ -38,6 +40,7 @@ export function Settings({ email, offline }: { email: string; offline: boolean }
   async function onSignOut() {
     if (sync.pending > 0 && !confirming) return setConfirming(true)
     await clearLocal()
+    clearTodoist()
     await signOut()
   }
 
@@ -46,6 +49,7 @@ export function Settings({ email, offline }: { email: string; offline: boolean }
       <Body />
       <Targets />
       <Export />
+      <TodoistSettings />
 
       <section class="card">
         <h2>Sync</h2>

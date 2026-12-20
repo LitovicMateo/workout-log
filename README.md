@@ -77,9 +77,15 @@ downloads.
   (amounts, tick them off as you go) and a Steps tab. Steps that use the oven get a warm
   orange border, glowing when it's the step you're on; the oven toggle is guessed from
   the text (bake, oven, 180 °C, peći, pećnica) and can be switched. The screen stays on
-  while the steps are open. **Copy for Todoist** puts the ingredients on the clipboard,
-  one per line: paste into Todoist's Add task and choose "Add N tasks". **Share list**
-  sends the same text to any app on the phone.
+  while the steps are open.
+- **Todoist:** connect it once in Settings (paste your API token from Todoist → Settings →
+  Integrations → Developer, pick a project). A recipe then has **Send to Todoist**: each
+  ingredient becomes a task, and one that's already open on the list gets its amount
+  raised instead of a second task (the app tags its tasks' descriptions so it can find
+  them). Ticked ingredients are left out, and the same food twice in a recipe is one line.
+  The token stays on that phone (localStorage), is never synced, and is removed on sign-out.
+  Without it, **Copy for Todoist** puts the list on the clipboard (paste into Add task and
+  choose "Add N tasks") and **Share list** sends it to any app.
 - **Budget:** set daily calorie and protein targets in Settings. Calories burned in
   logged workouts are added to the day, so a 300 kcal ride means 300 kcal more to eat.
 - A food with a barcode gets an id derived from that barcode, so scanning the same new

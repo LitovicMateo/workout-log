@@ -656,3 +656,7 @@ a.tile:active { background: var(--panel); }
 }
 .step-tools { grid-column: 2; display: flex; gap: 6px; justify-content: flex-end; }
 .icon-btn.oven.on { color: #fff; background: var(--warm); border-color: var(--warm); }
+
+/* Todoist's red, for the send button */
+.btn.todoist { background: #e44332; border-color: #e44332; color: #fff; }
+.btn.todoist:disabled { opacity: .55; }

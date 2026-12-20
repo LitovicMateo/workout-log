@@ -2,7 +2,10 @@ import { useEffect, useState } from 'preact/hooks'
 import { useLive } from '../db/queries'
 import { mealTotals, savedMeal, savedMeals, type Ingredient, type SavedMeal } from '../db/meals'
 import { amountText } from '../food/nutrition'
-import { isBake, shoppingList } from '../food/recipe'
+import { isBake } from '../food/recipe'
+import { lineFor, mergeItems, type ShoppingItem } from '../food/shopping'
+import { getTodoist, sendToTodoist, TodoistError } from '../lib/todoist'
+import { useOnline } from '../lib/device'
 import { int } from '../calc/format'
 import { href } from '../lib/router'
 import { IconFlame } from '../icons'
@@ -110,25 +113,50 @@ export function RecipeView({ id }: { id: string }) {
   )
 }
 
-const amountOf = (i: Ingredient) => amountText(i.grams, i.portion_label, i.food.portions.find((p) => p.label === i.portion_label)?.g)
+const portionG = (i: Ingredient) => i.food.portions.find((p) => p.label === i.portion_label)?.g
+const amountOf = (i: Ingredient) => amountText(i.grams, i.portion_label, portionG(i))
 const nameOf = (i: Ingredient) => (i.food.brand ? `${i.food.name} (${i.food.brand})` : i.food.name)
+const toShopping = (i: Ingredient): ShoppingItem => ({ food_id: i.food_id, name: nameOf(i), grams: i.grams, portion_label: i.portion_label ?? null, portion_g: portionG(i) ?? null })
+
+type Note = { kind: 'ok' | 'error' | 'manual'; text: string }
 
 function IngredientsTab({ name, items }: { name: string; items: Ingredient[] }) {
   const [got, setGot] = useState<Set<string>>(new Set())
-  const [note, setNote] = useState<{ kind: 'ok' | 'manual'; text: string } | null>(null)
-  const list = shoppingList(items.map((i) => ({ name: nameOf(i), amount: amountOf(i) })))
+  const [note, setNote] = useState<Note | null>(null)
+  const [sending, setSending] = useState(false)
+  const todoist = getTodoist()
+  const online = useOnline()
+  // What you still need: ticked ones are left out, and the same food twice is one line.
+  const need = mergeItems(items.filter((i) => !got.has(i.id)).map(toShopping))
+  const list = need.map(lineFor).join('\n')
   const canShare = typeof navigator.share === 'function'
 
   function toggle(id: string) {
     const next = new Set(got)
     if (!next.delete(id)) next.add(id)
     setGot(next)
+    setNote(null)
+  }
+
+  async function send() {
+    if (!todoist || !need.length || sending) return
+    setSending(true)
+    setNote(null)
+    try {
+      const { added, updated } = await sendToTodoist(todoist, need)
+      const parts = [added && `${added} added`, updated && `${updated} already there, amount raised`].filter(Boolean)
+      setNote({ kind: 'ok', text: `Sent to ${todoist.projectName}: ${parts.join(', ')}.` })
+    } catch (e) {
+      setNote({ kind: 'error', text: e instanceof TodoistError ? e.message : 'Sending to Todoist failed.' })
+    } finally {
+      setSending(false)
+    }
   }
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(list)
-      setNote({ kind: 'ok', text: `Copied ${plural(items.length, 'ingredient')}. In Todoist, paste into Add task and choose “Add ${items.length} tasks”.` })
+      setNote({ kind: 'ok', text: `Copied ${plural(need.length, 'ingredient')}. In Todoist, paste into Add task and choose “Add ${need.length} tasks”.` })
     } catch {
       // No clipboard access: show the list to copy by hand.
       setNote({ kind: 'manual', text: list })
@@ -162,27 +190,36 @@ function IngredientsTab({ name, items }: { name: string; items: Ingredient[] }) 
           )
         })}
       </div>
-      <p class="muted small">Tap an ingredient to tick it off as you gather or add it.</p>
+      <p class="muted small">Tick what you already have or have added. Sending and copying leave those out.</p>
 
+      {todoist ? (
+        <button type="button" class="btn primary todoist" onClick={send} disabled={sending || !need.length || !online}>
+          {sending ? 'Sending…' : !online ? 'Offline' : need.length ? `Send ${plural(need.length, 'ingredient')} to Todoist` : 'Nothing left to send'}
+        </button>
+      ) : (
+        <p class="muted small">
+          <a href={href('settings')}>Connect Todoist</a> in Settings to send these straight to your shopping list.
+        </p>
+      )}
       <div class={canShare ? 'grid2' : 'stack'}>
-        <button type="button" class="btn" onClick={copy}>
-          Copy for Todoist
+        <button type="button" class="btn" onClick={copy} disabled={!need.length}>
+          {todoist ? 'Copy list' : 'Copy for Todoist'}
         </button>
         {canShare && (
-          <button type="button" class="btn" onClick={share}>
+          <button type="button" class="btn" onClick={share} disabled={!need.length}>
             Share list
           </button>
         )}
       </div>
-      {note?.kind === 'ok' && (
-        <p class="muted small" role="status">
+      {note && note.kind !== 'manual' && (
+        <p class={note.kind === 'error' ? 'error' : 'muted small'} role="status">
           {note.text}
         </p>
       )}
       {note?.kind === 'manual' && (
         <label class="field">
           <span>Copying isn't allowed here. Select this text and copy it:</span>
-          <textarea rows={Math.min(10, items.length + 1)} readOnly value={note.text} onFocus={(e) => e.currentTarget.select()} />
+          <textarea rows={Math.min(10, need.length + 1)} readOnly value={note.text} onFocus={(e) => e.currentTarget.select()} />
         </label>
       )}
     </section>

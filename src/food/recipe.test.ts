@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanSteps, isBake, looksLikeBaking, shoppingList } from './recipe'
+import { cleanSteps, isBake, looksLikeBaking } from './recipe'
 
 describe('looksLikeBaking', () => {
   it('spots oven steps in English and Croatian', () => {
@@ -25,11 +25,5 @@ describe('steps', () => {
       { text: 'Mix', bake: false },
       { text: 'Bake 20 min', bake: true },
     ])
-  })
-})
-
-describe('shoppingList', () => {
-  it('puts one ingredient on each line', () => {
-    expect(shoppingList([{ name: 'Zobene pahuljice', amount: '60 g' }, { name: 'Banana', amount: '' }])).toBe('Zobene pahuljice – 60 g\nBanana')
   })
 })

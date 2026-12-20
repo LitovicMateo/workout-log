@@ -18,10 +18,3 @@ export const cleanSteps = (steps: RecipeStep[]): RecipeStep[] =>
     const text = s.text.trim()
     return text ? [{ text, bake: isBake({ ...s, text }) }] : []
   })
-
-/**
- * One ingredient per line, plain text. Pasted into Todoist's Add task, it offers to
- * add each line as its own task.
- */
-export const shoppingList = (rows: { name: string; amount: string }[]): string =>
-  rows.map((r) => (r.amount ? `${r.name} – ${r.amount}` : r.name)).join('\n')
