@@ -1,6 +1,6 @@
 import { db } from './local'
 import { requestSync } from './sync'
-import { keyOf, type SyncedTable } from './types'
+import { keyOf, SHARED_TABLES, type SyncedTable } from './types'
 
 let currentUser: string | null = null
 
@@ -18,14 +18,16 @@ export type Change = { table: SyncedTable; row: Record<string, unknown> }
 
 /**
  * Writes rows to the phone and queues them for sync, all or nothing.
- * Stamps owner and updated_at, so callers pass only the fields they own.
+ * Stamps owner and updated_at, so callers pass only the fields they own. A shared row
+ * (foods, recipes) keeps the family member who made it when someone else edits it.
  */
 export async function save(...changes: Change[]): Promise<void> {
   const user_id = getCurrentUser()
   const now = new Date().toISOString()
   await db.transaction('rw', db.tables, async () => {
     for (const { table, row } of changes) {
-      const stamped = { ...row, user_id, updated_at: now }
+      const owner = SHARED_TABLES.has(table) && typeof row.user_id === 'string' ? row.user_id : user_id
+      const stamped = { ...row, user_id: owner, updated_at: now }
       await db.table(table).put(stamped)
       await db.outbox.add({ table, key: keyOf(table, stamped), queued_at: now })
     }

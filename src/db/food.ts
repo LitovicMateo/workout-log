@@ -9,9 +9,9 @@ const now = () => new Date().toISOString()
 const live = <T extends { deleted_at?: string | null }>(r: T | undefined): r is T => !!r && !r.deleted_at
 
 /**
- * A food with a barcode gets an id derived from it (a name-based UUID), so scanning the
- * same new product on two phones makes the same row instead of a sync conflict on the
- * database's one-row-per-barcode rule.
+ * A food with a barcode gets an id derived from the barcode (a name-based UUID). Foods
+ * are one catalog shared by the family, so the same product scanned on any phone, by
+ * anyone, is the same row instead of a sync conflict.
  */
 export async function foodIdFor(barcode: string): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`workout-log:food:${barcode}`))).slice(0, 16)
@@ -19,6 +19,16 @@ export async function foodIdFor(barcode: string): Promise<string> {
   bytes[8] = (bytes[8] & 0x3f) | 0x80 // RFC 4122 variant
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+/**
+ * The id for a product: the one this phone already has for that barcode (a deleted one
+ * comes back as the same row), else the one derived from the barcode.
+ */
+export async function barcodeFoodId(barcode: string): Promise<string> {
+  const rows = await db.foods.where('barcode').equals(barcode).toArray()
+  const have = rows.find((r) => !r.deleted_at) ?? rows[0]
+  return have?.id ?? foodIdFor(barcode)
 }
 
 export async function foodByBarcode(code: string): Promise<Food | undefined> {
@@ -33,7 +43,7 @@ export const getFood = async (id: string) => {
 
 /** Saves a scanned or searched product; a food you already have (and may have corrected) is kept. */
 export async function saveOffProduct(p: OffProduct): Promise<string> {
-  const id = await foodIdFor(p.code)
+  const id = await barcodeFoodId(p.code)
   const existing = await db.foods.get(id)
   if (live(existing)) return id
   await save({ table: 'foods', row: { ...toFood(p), id, deleted_at: null } })
@@ -43,7 +53,7 @@ export async function saveOffProduct(p: OffProduct): Promise<string> {
 export type FoodDraft = Omit<Food, 'id' | 'user_id' | 'updated_at'> & { id?: string }
 
 export async function saveFood(draft: FoodDraft): Promise<string> {
-  const id = draft.id ?? (draft.barcode ? await foodIdFor(draft.barcode) : crypto.randomUUID())
+  const id = draft.id ?? (draft.barcode ? await barcodeFoodId(draft.barcode) : crypto.randomUUID())
   const existing = await db.foods.get(id)
   await save({ table: 'foods', row: { ...(existing ?? {}), ...draft, id, deleted_at: null } })
   return id

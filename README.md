@@ -92,7 +92,12 @@ downloads.
 - **Budget:** set daily calorie and protein targets in Settings. Calories burned in
   logged workouts are added to the day, so a 300 kcal ride means 300 kcal more to eat.
 - A food with a barcode gets an id derived from that barcode, so scanning the same new
-  product on two phones gives one row, not a sync conflict.
+  product on two phones, or by two people, gives one row, not a sync conflict.
+- **Family sharing:** foods (with favorites), recipes and their ingredients are one
+  library for everyone in the `family` table: anyone can add, edit, tag, star or delete,
+  and everyone sees it. The food log, workouts, cardio, body weight and targets stay
+  private. Logged meals keep their own copy of names and nutrition, so editing a shared
+  food or recipe never changes anyone's history.
 
 ### Strength workouts
 
@@ -150,10 +155,17 @@ its own it can't read anything, because every table has row-level security.
    favorites and saved meals to databases set up before that feature. Run it before
    deploying the version that has them, or syncing fails.
    [`005_recipe_steps.sql`](supabase/migrations/005_recipe_steps.sql) adds recipe steps;
-   the same applies.
+   the same applies, and for [`006_recipe_tags.sql`](supabase/migrations/006_recipe_tags.sql)
+   and [`007_family_sharing.sql`](supabase/migrations/007_family_sharing.sql).
    Settings → Status tells you if it is missing.
 3. **Authentication → Users → Add user → Create new user**. Enter your email,
-   tick *Auto confirm user*. You won't need the password.
+   tick *Auto confirm user*. You won't need the password. Do the same for anyone else
+   who should use the app, then add them to the family so they share foods and recipes
+   (SQL editor): `insert into public.family (user_id) select id from auth.users where email = '…';`
+   Until then they only see their own. Their log, workouts and body data stay private
+   either way. Supabase's built-in mailer may only deliver codes to members of your
+   Supabase organization; for anyone else, set up your own SMTP under
+   **Authentication → Emails → SMTP Settings**.
 4. **Authentication → Sign In / Providers**: turn off **Allow new users to sign up**.
    The app already refuses to create accounts; this closes the door on the server too.
 5. **Authentication → Emails → Magic Link** template: make the email show the code,

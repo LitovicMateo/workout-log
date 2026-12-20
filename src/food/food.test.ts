@@ -112,7 +112,7 @@ describe('barcodes', () => {
     expect(normaliseBarcode(' 3017624010701\n')).toBe('3017624010701')
   })
 
-  it('derives a stable UUID from a barcode', async () => {
+  it('derives a stable UUID from a barcode, the same for everyone', async () => {
     const a = await foodIdFor('3017624010701')
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(await foodIdFor('3017624010701')).toBe(a)

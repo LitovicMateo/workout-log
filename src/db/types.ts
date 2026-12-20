@@ -204,6 +204,9 @@ export interface Cardio extends Synced {
 }
 
 /** Tables that sync with Supabase, in an order that satisfies foreign keys on push. */
+/** One library for the whole family (migration 007); every other table is private. */
+export const SHARED_TABLES: ReadonlySet<string> = new Set(['foods', 'recipes', 'recipe_items'])
+
 export const SYNCED_TABLES = [
   'profile',
   'body_metrics',
