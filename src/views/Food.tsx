@@ -48,6 +48,7 @@ export function FoodDay({ date }: { date: string | null }) {
   const list = entries ?? []
   const t = totals(list)
   const target = profile?.kcal_target ?? null
+  const proteinTarget = profile?.protein_g ?? null
 
   function toggle(meal: Meal) {
     const next = new Set(collapsed)
@@ -78,7 +79,7 @@ export function FoodDay({ date }: { date: string | null }) {
         </button>
       </div>
 
-      <Budget eaten={t} burned={burned} target={target} proteinTarget={profile?.protein_g ?? null} />
+      <Budget eaten={t} burned={burned} target={target} proteinTarget={proteinTarget} />
 
       <div class="grid3 food-actions">
         <button class="btn primary green" onClick={scan}>
@@ -131,6 +132,12 @@ export function FoodDay({ date }: { date: string | null }) {
                 </span>
               </div>
             )}
+            {shut && !!(target || proteinTarget) && (
+              <div class="meal-share">
+                {target ? <Share label="of daily kcal" value={sum.kcal} of={target} /> : null}
+                {proteinTarget ? <Share label="of daily protein" value={sum.protein_g ?? 0} of={proteinTarget} /> : null}
+              </div>
+            )}
             <div id={`meal-${id}-items`} class="meal-items" hidden={shut}>
             {items.map((e) => (
               <a key={e.id} class="food-row" href={href('food-entry', e.id)}>
@@ -157,6 +164,21 @@ export function FoodDay({ date }: { date: string | null }) {
       <p class="muted small credit">
         Product data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a>, ODbL.
       </p>
+    </div>
+  )
+}
+
+/** One meal's part of a daily target, e.g. "32% of daily kcal", with a small bar. */
+function Share({ label, value, of }: { label: string; value: number; of: number }) {
+  const pct = Math.round((value / of) * 100)
+  return (
+    <div class="share">
+      <span>
+        <b>{pct}%</b> {label}
+      </span>
+      <span class="share-bar" aria-hidden="true">
+        <span style={{ width: `${Math.min(100, pct)}%` }} />
+      </span>
     </div>
   )
 }

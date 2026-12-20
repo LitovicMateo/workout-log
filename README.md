@@ -56,7 +56,8 @@ downloads.
 - **Logging:** grams or a portion (a serving, a whole small pack, or portions you add),
   per meal and day. Recent foods remember the amount you had last time, for one-tap
   logging. Quick add takes just calories. An empty meal offers to copy the same meal
-  from the day before. Tap a meal's name to fold it to its calories and macros; it
+  from the day before. Tap a meal's name to fold it to its calories, macros and share of your daily
+  calorie and protein targets; it
   stays folded on every day until you open it again.
 - **Favorites:** your go-to foods, kept without logging anything. Food → Favorites lets
   you scan one product after another (the camera stays open, and each scan is added with
