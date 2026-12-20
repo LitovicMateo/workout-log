@@ -77,7 +77,10 @@ downloads.
   (amounts, tick them off as you go) and a Steps tab. Steps that use the oven get a warm
   orange border, glowing when it's the step you're on; the oven toggle is guessed from
   the text (bake, oven, 180 °C, peći, pećnica) and can be switched. The screen stays on
-  while the steps are open.
+  while the steps are open. Tag recipes (simple, breakfast, christmas…: pick earlier
+  tags or type new ones) and the Recipes tab gets a search box (name, tags or
+  ingredients, accents ignored) and tag chips to filter by; picking two shows recipes
+  with both.
 - **Todoist:** connect it once in Settings (paste your API token from Todoist → Settings →
   Integrations → Developer, pick a project). A recipe then has **Send to Todoist**: each
   ingredient becomes a task, and one that's already open on the list gets its amount

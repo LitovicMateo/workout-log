@@ -27,6 +27,8 @@ import { MealPicker, Thumb } from './Food'
 import { Scanner } from './Scan'
 import { IconFlame, IconScan } from '../icons'
 import { cleanSteps, isBake } from '../food/recipe'
+import { cleanTags, sameTag, SUGGESTED_TAGS, tagsInUse } from '../food/tags'
+import { fold } from '../lib/text'
 
 /* ---------- Shared pieces ---------- */
 
@@ -186,6 +188,7 @@ function MealForm({ meal, from }: { meal: SavedMeal | null; from: EditFrom }) {
     (meal?.items ?? []).map((i) => ({ key: i.id, id: i.id, food: i.food, amount: startAmount(i.food, i.grams, i.portion_label) })),
   )
   const [steps, setSteps] = useState<DraftStep[]>(() => (meal?.recipe.steps ?? []).map((s) => ({ ...s, key: crypto.randomUUID() })))
+  const [tags, setTags] = useState<string[]>(meal?.recipe.tags ?? [])
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
@@ -225,6 +228,7 @@ function MealForm({ meal, from }: { meal: SavedMeal | null; from: EditFrom }) {
       notes: meal?.recipe.notes,
       items: items.map((i, n) => ({ id: i.id, food_id: i.food.id, grams: logged[n].grams, portion_label: logged[n].portion_label })),
       steps: cleanSteps(steps),
+      tags: cleanTags(tags),
     })
     // From Favorites the meal is only saved; from Recipes you go to the recipe;
     // elsewhere you're usually about to eat it.
@@ -250,6 +254,8 @@ function MealForm({ meal, from }: { meal: SavedMeal | null; from: EditFrom }) {
         <span>Name</span>
         <input id="meal-name" type="text" placeholder="Morning oats" value={name} onInput={(e) => setName(e.currentTarget.value)} />
       </label>
+
+      <TagsEditor tags={tags} onChange={setTags} />
 
       <section class="stack tight">
         <h3 class="list-title">Ingredients</h3>
@@ -279,16 +285,88 @@ function MealForm({ meal, from }: { meal: SavedMeal | null; from: EditFrom }) {
       <StepsEditor steps={steps} onChange={setSteps} />
 
       <button class="btn primary green" disabled={!valid || busy}>
-        {meal ? 'Save meal' : fromFavorites ? 'Save to favorites' : from === 'recipe' ? 'Save recipe' : 'Create meal'}
+        {from === 'recipe' ? 'Save recipe' : meal ? 'Save meal' : fromFavorites ? 'Save to favorites' : 'Create meal'}
       </button>
       {fromFavorites && !meal && <p class="muted small">Saved without logging. Log it any time from Add food, with one tap.</p>}
       {meal && (
         <button type="button" class={`btn ${confirm ? 'danger' : 'ghost'}`} onClick={onDelete}>
-          {confirm ? 'Tap again to delete this meal' : 'Delete meal'}
+          {confirm ? `Tap again to delete this ${from === 'recipe' ? 'recipe' : 'meal'}` : from === 'recipe' ? 'Delete recipe' : 'Delete meal'}
         </button>
       )}
       {meal && <p class="muted small">Changes apply next time you log it. Days you've already logged keep what you ate then.</p>}
     </form>
+  )
+}
+
+/* ---------- Tags ---------- */
+
+/** Tags you've used on any meal, for one-tap adding. */
+async function usedTags(): Promise<string[]> {
+  return tagsInUse((await db.recipes.toArray()).filter((r) => !r.deleted_at).map((r) => r.tags))
+}
+
+/** Tags as removable chips, a box to type new ones, and your earlier tags to tap. */
+function TagsEditor({ tags, onChange }: { tags: string[]; onChange: (t: string[]) => void }) {
+  const used = useLive(usedTags, [], [] as string[])
+  const [text, setText] = useState('')
+  const add = (raw: string) => {
+    onChange(cleanTags([...tags, ...raw.split(',')]))
+    setText('')
+  }
+  const typed = fold(text.trim())
+  const offers = cleanTags([...used, ...SUGGESTED_TAGS])
+    .filter((t) => !tags.some((x) => sameTag(x, t)))
+    .filter((t) => !typed || fold(t).includes(typed))
+    .slice(0, 14)
+
+  return (
+    <section class="stack tight">
+      <h3 class="list-title">Tags</h3>
+      {tags.length > 0 && (
+        <div class="chips">
+          {tags.map((t) => (
+            <button key={t} type="button" class="chip tag on" aria-label={`Remove tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))}>
+              {t}
+              <span aria-hidden="true">×</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div class="tag-add">
+        <input
+          type="text"
+          placeholder={tags.length ? 'Add another tag' : 'Add a tag, e.g. simple'}
+          aria-label="New tag"
+          enterKeyHint="done"
+          value={text}
+          onInput={(e) => {
+            const v = e.currentTarget.value
+            // A comma ends a tag, like on most tag boxes; phones don't always send key events.
+            if (v.includes(',')) add(v)
+            else setText(v)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (text.trim()) add(text)
+            }
+          }}
+          onBlur={() => text.trim() && add(text)}
+        />
+        <button type="button" class="btn small" disabled={!text.trim()} onClick={() => add(text)}>
+          Add
+        </button>
+      </div>
+      {offers.length > 0 && (
+        <div class="chips">
+          {offers.map((t) => (
+            <button key={t} type="button" class="chip tag" onClick={() => add(t)}>
+              + {t}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 

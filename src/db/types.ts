@@ -99,6 +99,7 @@ export interface Recipe extends Row {
   notes?: string | null
   position?: number | null
   steps?: RecipeStep[] | null
+  tags?: string[] | null
 }
 
 export interface RecipeItem extends Row {

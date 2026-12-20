@@ -172,3 +172,6 @@ create index if not exists food_log_recipe_id_idx on public.food_log (recipe_id)
 -- Cooking steps for a saved meal, shown on its recipe page.
 -- [{"text": "Preheat the oven to 180 °C", "bake": true}, …]; null when it has none.
 alter table public.recipes add column if not exists steps jsonb;
+
+-- Tags on a saved meal or recipe ("simple", "breakfast", "christmas"…); null when none.
+alter table public.recipes add column if not exists tags text[];

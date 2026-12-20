@@ -3,6 +3,7 @@ import { useLive } from '../db/queries'
 import { mealTotals, savedMeal, savedMeals, type Ingredient, type SavedMeal } from '../db/meals'
 import { amountText } from '../food/nutrition'
 import { isBake } from '../food/recipe'
+import { recipeMatches, sameTag, tagsInUse } from '../food/tags'
 import { lineFor, mergeItems, type ShoppingItem } from '../food/shopping'
 import { getTodoist, sendToTodoist, TodoistError } from '../lib/todoist'
 import { useOnline } from '../lib/device'
@@ -18,6 +19,20 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 /** What you keep to cook and log: your recipes, then your favorite ingredients. */
 export function Library() {
   const meals = useLive(savedMeals, [], null as SavedMeal[] | null)
+  const [filter, setFilter] = useState<Filter>(readFilter)
+  useEffect(() => sessionStorage.setItem(FILTER_KEY, JSON.stringify(filter)), [filter])
+
+  const all = meals ?? []
+  const tags = tagsInUse(all.map((m) => m.recipe.tags))
+  // A picked tag that no recipe has any more (renamed, deleted) stops filtering.
+  const picked = filter.tags.filter((p) => tags.some((t) => sameTag(t, p)))
+  const shown = all.filter((m) =>
+    recipeMatches({ name: m.recipe.name, tags: m.recipe.tags ?? [], ingredients: m.items.map((i) => `${i.food.name} ${i.food.brand ?? ''}`) }, filter.q, picked),
+  )
+  const filtering = !!filter.q.trim() || picked.length > 0
+  const toggleTag = (t: string) =>
+    setFilter((f) => ({ ...f, tags: f.tags.some((p) => sameTag(p, t)) ? f.tags.filter((p) => !sameTag(p, t)) : [...f.tags, t] }))
+
   return (
     <div class="stack">
       <section class="stack tight">
@@ -27,11 +42,45 @@ export function Library() {
             + New
           </a>
         </div>
+        {all.length > 0 && (
+          <div class="recipe-filters">
+            <input
+              type="search"
+              placeholder={`Search ${plural(all.length, 'recipe')}`}
+              aria-label="Search recipes"
+              value={filter.q}
+              onInput={(e) => {
+                const q = e.currentTarget.value
+                setFilter((f) => ({ ...f, q }))
+              }}
+            />
+            {tags.length > 0 && (
+              <div class="chips tag-filter" role="group" aria-label="Filter by tag">
+                {tags.map((t) => {
+                  const on = picked.some((p) => sameTag(p, t))
+                  return (
+                    <button key={t} type="button" class={`chip tag${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggleTag(t)}>
+                      {t}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
         {meals === null ? null : meals.length === 0 ? (
           <p class="muted">A recipe is a meal you make: its ingredients with amounts, and the steps. Log the whole thing with one tap.</p>
+        ) : shown.length === 0 ? (
+          <div class="card empty-filter">
+            <p class="muted">No recipes match{picked.length ? ` ${picked.join(' + ')}` : ''}{filter.q.trim() ? ` “${filter.q.trim()}”` : ''}.</p>
+            <button type="button" class="btn small" onClick={() => setFilter({ q: '', tags: [] })}>
+              Clear search
+            </button>
+          </div>
         ) : (
           <div class="list">
-            {meals.map((m) => {
+            {filtering && shown.length < all.length && <p class="muted small list-note">{shown.length} of {all.length}</p>}
+            {shown.map((m) => {
               const steps = m.recipe.steps?.length ?? 0
               return (
                 <a key={m.recipe.id} class="food-row" href={href('recipe', m.recipe.id)}>
@@ -41,6 +90,15 @@ export function Library() {
                       {int(mealTotals(m).kcal)} kcal · {plural(m.items.length, 'ingredient')}
                       {steps ? ` · ${plural(steps, 'step')}` : ''}
                     </span>
+                    {!!m.recipe.tags?.length && (
+                      <span class="row-tags">
+                        {m.recipe.tags.map((t) => (
+                          <span key={t} class={`tag-mini${picked.some((p) => sameTag(p, t)) ? ' on' : ''}`}>
+                            {t}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </span>
                   {m.recipe.steps?.some(isBake) && (
                     <span class="oven-mark" aria-label="Uses the oven">
@@ -63,6 +121,19 @@ export function Library() {
       </section>
     </div>
   )
+}
+
+const FILTER_KEY = 'recipes:filter'
+type Filter = { q: string; tags: string[] }
+
+/** The search and picked tags survive opening a recipe and coming back. */
+function readFilter(): Filter {
+  try {
+    const f = JSON.parse(sessionStorage.getItem(FILTER_KEY) ?? 'null') as Filter | null
+    return { q: typeof f?.q === 'string' ? f.q : '', tags: Array.isArray(f?.tags) ? f.tags.filter((t) => typeof t === 'string') : [] }
+  } catch {
+    return { q: '', tags: [] }
+  }
 }
 
 /* ---------- #/recipe/<id> ---------- */
@@ -88,6 +159,15 @@ export function RecipeView({ id }: { id: string }) {
         <p class="muted">
           {int(t.kcal)} kcal · {int(t.protein_g ?? 0)} g protein · {int(t.carbs_g ?? 0)} g carbs · {int(t.fat_g ?? 0)} g fat
         </p>
+        {!!meal.recipe.tags?.length && (
+          <div class="row-tags recipe-tags">
+            {meal.recipe.tags.map((tag) => (
+              <span key={tag} class="tag-mini">
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div class="segmented" role="tablist" aria-label="Recipe">

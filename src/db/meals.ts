@@ -86,6 +86,8 @@ export interface MealDraft {
   items: { id?: string; food_id: string; grams: number; portion_label: string | null }[]
   /** Left out: keep the steps it has. */
   steps?: RecipeStep[]
+  /** Left out: keep the tags it has. */
+  tags?: string[]
 }
 
 /** Saves the meal and its ingredients in one go; ingredients you removed are deleted. */
@@ -102,6 +104,7 @@ export async function saveMeal(draft: MealDraft): Promise<string> {
         name: draft.name.trim(),
         notes: draft.notes?.trim() || null,
         steps: draft.steps === undefined ? (existing?.steps ?? null) : draft.steps.length ? draft.steps : null,
+        tags: draft.tags === undefined ? (existing?.tags ?? null) : draft.tags.length ? draft.tags : null,
         deleted_at: null,
       },
     },

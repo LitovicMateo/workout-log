@@ -252,7 +252,7 @@ a.tile:active { background: var(--panel); }
 
 /* ---------- Picker ---------- */
 .filters { display: flex; flex-direction: column; gap: 10px; position: sticky; top: calc(var(--safe-top) + 62px); z-index: 4; background: var(--bg); padding-bottom: 8px; }
-.filters input, .filters select {
+.filters input, .filters select, .recipe-filters input, .tag-add input {
   font: 16px Figtree, system-ui, sans-serif; color: var(--ink); min-height: 46px; padding: 8px 12px;
   border-radius: 12px; border: 1px solid var(--line); background: var(--panel); width: 100%;
 }
@@ -660,3 +660,23 @@ a.tile:active { background: var(--panel); }
 /* Todoist's red, for the send button */
 .btn.todoist { background: #e44332; border-color: #e44332; color: #fff; }
 .btn.todoist:disabled { opacity: .55; }
+
+/* Recipe tags */
+.chip.tag { min-height: 32px; font-size: 14px; }
+.chip.tag.on { background: var(--violet); border-color: var(--violet); color: #fff; }
+.chip.tag span { font-size: 16px; line-height: 1; opacity: .85; }
+.tag-add { display: flex; gap: 8px; align-items: center; }
+.tag-add input { flex: 1; min-width: 0; }
+.recipe-filters { display: grid; gap: 10px; }
+.tag-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; padding: 0 2px 2px; }
+.tag-filter::-webkit-scrollbar { display: none; }
+.tag-filter .chip { flex: none; }
+.row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tag-mini {
+  font-size: 12px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--violet) 12%, transparent); color: var(--violet);
+}
+.tag-mini.on { background: var(--violet); color: #fff; }
+.recipe-tags { margin-top: 8px; }
+.list-note { padding: 8px 0 0; margin: 0; }
+.empty-filter { display: grid; gap: 10px; justify-items: start; }
