@@ -81,16 +81,13 @@ export function FoodDay({ date }: { date: string | null }) {
 
       <Budget eaten={t} burned={burned} target={target} proteinTarget={proteinTarget} />
 
-      <div class="grid3 food-actions">
+      <div class="grid2 food-actions">
         <button class="btn primary green" onClick={scan}>
           <IconScan /> Scan
         </button>
         <button class="btn" onClick={() => add(getTarget().date === day ? getTarget().meal : defaultMeal(day))}>
           Search
         </button>
-        <a class="btn" href={href('favorites')}>
-          <IconStar width="18" height="18" class="star-ico" /> Favorites
-        </a>
       </div>
 
       {MEALS.map(({ id, label }) => {
@@ -920,7 +917,7 @@ function FoodForm({ food, barcode, toFavorites = false }: { food: Food | null; b
     if (toFavorites) {
       const saved = await db.foods.get(id)
       if (saved) await setFavorite(saved, true)
-      go('favorites', undefined, true)
+      go('recipes', undefined, true)
     } else if (food) history.back()
     else go('food-item', id, true)
   }

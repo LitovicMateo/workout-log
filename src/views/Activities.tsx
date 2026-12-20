@@ -7,10 +7,11 @@ import { logWeight, recentWeighIns } from '../db/trends'
 import { shiftDays, smoothWeight } from '../trends/aggregate'
 import { HistorySwitch } from './Trends'
 import { dayLog } from '../db/food'
-import { totals } from '../food/nutrition'
 import type { FoodLogEntry } from '../db/types'
 import { href } from '../lib/router'
-import { IconBike, IconScan, IconTrain, IconWalk } from '../icons'
+import { setTarget } from '../food/target'
+import { mealFor, totals } from '../food/nutrition'
+import { IconBike, IconMeal, IconScan, IconTrain, IconWalk } from '../icons'
 
 /* ---------- Today ---------- */
 
@@ -46,6 +47,7 @@ export function Today() {
       </section>
       <div class="quick">
         <QuickLink to={href('scan')} label="Scan" tone="green" Icon={IconScan} />
+        <QuickLink to={href('meals')} label="Meal" tone="violet" Icon={IconMeal} onClick={() => setTarget({ date: today, meal: mealFor() })} />
         <QuickLink to={href('train')} label="Lift" tone="red" Icon={IconTrain} />
         <QuickLink to={href('cardio', 'bike')} label="Bike" tone="blue" Icon={IconBike} />
         <QuickLink to={href('cardio', 'walk')} label="Walk" tone="ink" Icon={IconWalk} />
@@ -163,9 +165,9 @@ function Ring({ share }: { share: number }) {
   )
 }
 
-function QuickLink({ to, label, tone, Icon }: { to: string; label: string; tone: string; Icon: ComponentType }) {
+function QuickLink({ to, label, tone, Icon, onClick }: { to: string; label: string; tone: string; Icon: ComponentType; onClick?: () => void }) {
   return (
-    <a class={`quick-btn ${tone}`} href={to}>
+    <a class={`quick-btn ${tone}`} href={to} onClick={onClick}>
       <Icon />
       <span>{label}</span>
     </a>

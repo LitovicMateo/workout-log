@@ -1,0 +1,274 @@
+import { useEffect, useState } from 'preact/hooks'
+import { useLive } from '../db/queries'
+import { mealTotals, savedMeal, savedMeals, type Ingredient, type SavedMeal } from '../db/meals'
+import { amountText } from '../food/nutrition'
+import { isBake, shoppingList } from '../food/recipe'
+import { int } from '../calc/format'
+import { href } from '../lib/router'
+import { IconFlame } from '../icons'
+import { Favorites } from './Favorites'
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/* ---------- #/recipes: the Recipes tab ---------- */
+
+/** What you keep to cook and log: your recipes, then your favorite ingredients. */
+export function Library() {
+  const meals = useLive(savedMeals, [], null as SavedMeal[] | null)
+  return (
+    <div class="stack">
+      <section class="stack tight">
+        <div class="section-head">
+          <h2 class="section-title">My recipes</h2>
+          <a class="btn small" href={href('meal-edit', 'new~recipe')}>
+            + New
+          </a>
+        </div>
+        {meals === null ? null : meals.length === 0 ? (
+          <p class="muted">A recipe is a meal you make: its ingredients with amounts, and the steps. Log the whole thing with one tap.</p>
+        ) : (
+          <div class="list">
+            {meals.map((m) => {
+              const steps = m.recipe.steps?.length ?? 0
+              return (
+                <a key={m.recipe.id} class="food-row" href={href('recipe', m.recipe.id)}>
+                  <span class="food-text">
+                    <b>{m.recipe.name}</b>
+                    <span class="muted">
+                      {int(mealTotals(m).kcal)} kcal · {plural(m.items.length, 'ingredient')}
+                      {steps ? ` · ${plural(steps, 'step')}` : ''}
+                    </span>
+                  </span>
+                  {m.recipe.steps?.some(isBake) && (
+                    <span class="oven-mark" aria-label="Uses the oven">
+                      <IconFlame width="18" height="18" />
+                    </span>
+                  )}
+                  <span class="chev" aria-hidden="true">
+                    ›
+                  </span>
+                </a>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      <section class="stack tight library-ingredients">
+        <h2 class="section-title">Favorite ingredients</h2>
+        <Favorites />
+      </section>
+    </div>
+  )
+}
+
+/* ---------- #/recipe/<id> ---------- */
+
+export function RecipeView({ id }: { id: string }) {
+  const meal = useLive(() => savedMeal(id), [id], undefined as SavedMeal | null | undefined)
+  const [tab, setTab] = useState<'ingredients' | 'steps'>('ingredients')
+  if (meal === undefined) return <div class="empty">Loading…</div>
+  if (meal === null)
+    return (
+      <div class="empty">
+        <h2>Recipe not found</h2>
+        <p class="muted">It was deleted, or hasn't synced to this phone yet.</p>
+      </div>
+    )
+
+  const t = mealTotals(meal)
+  const steps = meal.recipe.steps ?? []
+  return (
+    <div class="stack">
+      <div>
+        <h2 class="recipe-title">{meal.recipe.name}</h2>
+        <p class="muted">
+          {int(t.kcal)} kcal · {int(t.protein_g ?? 0)} g protein · {int(t.carbs_g ?? 0)} g carbs · {int(t.fat_g ?? 0)} g fat
+        </p>
+      </div>
+
+      <div class="segmented" role="tablist" aria-label="Recipe">
+        <button type="button" role="tab" class={tab === 'ingredients' ? 'on' : ''} aria-selected={tab === 'ingredients'} onClick={() => setTab('ingredients')}>
+          Ingredients ({meal.items.length})
+        </button>
+        <button type="button" role="tab" class={tab === 'steps' ? 'on' : ''} aria-selected={tab === 'steps'} onClick={() => setTab('steps')}>
+          Steps ({steps.length})
+        </button>
+      </div>
+
+      {tab === 'ingredients' ? <IngredientsTab name={meal.recipe.name} items={meal.items} /> : <StepsTab id={id} steps={steps} />}
+
+      <div class="grid2">
+        <a class="btn" href={href('meal-edit', `${id}~recipe`)}>
+          Edit recipe
+        </a>
+        <a class="btn primary green" href={href('meal-log', id)}>
+          Log this meal
+        </a>
+      </div>
+    </div>
+  )
+}
+
+const amountOf = (i: Ingredient) => amountText(i.grams, i.portion_label, i.food.portions.find((p) => p.label === i.portion_label)?.g)
+const nameOf = (i: Ingredient) => (i.food.brand ? `${i.food.name} (${i.food.brand})` : i.food.name)
+
+function IngredientsTab({ name, items }: { name: string; items: Ingredient[] }) {
+  const [got, setGot] = useState<Set<string>>(new Set())
+  const [note, setNote] = useState<{ kind: 'ok' | 'manual'; text: string } | null>(null)
+  const list = shoppingList(items.map((i) => ({ name: nameOf(i), amount: amountOf(i) })))
+  const canShare = typeof navigator.share === 'function'
+
+  function toggle(id: string) {
+    const next = new Set(got)
+    if (!next.delete(id)) next.add(id)
+    setGot(next)
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(list)
+      setNote({ kind: 'ok', text: `Copied ${plural(items.length, 'ingredient')}. In Todoist, paste into Add task and choose “Add ${items.length} tasks”.` })
+    } catch {
+      // No clipboard access: show the list to copy by hand.
+      setNote({ kind: 'manual', text: list })
+    }
+  }
+
+  async function share() {
+    try {
+      await navigator.share({ title: name, text: list })
+    } catch {
+      /* cancelled */
+    }
+  }
+
+  return (
+    <section class="stack tight">
+      <div class="list">
+        {items.map((i) => {
+          const have = got.has(i.id)
+          return (
+            <button key={i.id} type="button" class={`food-row ing-tick${have ? ' got' : ''}`} aria-pressed={have} onClick={() => toggle(i.id)}>
+              <span class={`tick${have ? ' on' : ''}`} aria-hidden="true">
+                {have ? '✓' : ''}
+              </span>
+              <span class="food-text">
+                <b>{i.food.name}</b>
+                {i.food.brand && <span class="muted">{i.food.brand}</span>}
+              </span>
+              <span class="ing-amt">{amountOf(i)}</span>
+            </button>
+          )
+        })}
+      </div>
+      <p class="muted small">Tap an ingredient to tick it off as you gather or add it.</p>
+
+      <div class={canShare ? 'grid2' : 'stack'}>
+        <button type="button" class="btn" onClick={copy}>
+          Copy for Todoist
+        </button>
+        {canShare && (
+          <button type="button" class="btn" onClick={share}>
+            Share list
+          </button>
+        )}
+      </div>
+      {note?.kind === 'ok' && (
+        <p class="muted small" role="status">
+          {note.text}
+        </p>
+      )}
+      {note?.kind === 'manual' && (
+        <label class="field">
+          <span>Copying isn't allowed here. Select this text and copy it:</span>
+          <textarea rows={Math.min(10, items.length + 1)} readOnly value={note.text} onFocus={(e) => e.currentTarget.select()} />
+        </label>
+      )}
+    </section>
+  )
+}
+
+/** Keeps the screen on while the steps are open, so the phone doesn't lock mid-recipe. */
+function useWakeLock() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null
+    let gone = false
+    const get = async () => {
+      try {
+        if (document.visibilityState === 'visible' && 'wakeLock' in navigator) lock = await navigator.wakeLock.request('screen')
+        if (gone) void lock?.release()
+      } catch {
+        /* not allowed (battery saver, old browser): the screen just dims as usual */
+      }
+    }
+    void get()
+    // The lock drops when you switch apps; take it again on return.
+    document.addEventListener('visibilitychange', get)
+    return () => {
+      gone = true
+      document.removeEventListener('visibilitychange', get)
+      void lock?.release()
+    }
+  }, [])
+}
+
+function StepsTab({ id, steps }: { id: string; steps: { text: string; bake?: boolean }[] }) {
+  const [done, setDone] = useState<Set<number>>(new Set())
+  useWakeLock()
+  if (!steps.length)
+    return (
+      <div class="empty">
+        <h2>No steps yet</h2>
+        <p class="muted">
+          Add how to make it in <a href={href('meal-edit', `${id}~recipe`)}>Edit recipe</a>. Oven steps get highlighted.
+        </p>
+      </div>
+    )
+
+  const current = steps.findIndex((_, i) => !done.has(i))
+  function toggle(i: number) {
+    const next = new Set(done)
+    if (!next.delete(i)) next.add(i)
+    setDone(next)
+  }
+
+  return (
+    <section class="stack tight">
+      <ol class="steps">
+        {steps.map((s, i) => {
+          const bake = isBake(s)
+          const cls = ['card', 'step-card', bake && 'bake', done.has(i) && 'done', i === current && 'current'].filter(Boolean).join(' ')
+          return (
+            <li key={i}>
+              <button type="button" class={cls} aria-pressed={done.has(i)} onClick={() => toggle(i)}>
+                <span class="step-num" aria-hidden="true">
+                  {done.has(i) ? '✓' : i + 1}
+                </span>
+                <span class="step-text">
+                  {bake && (
+                    <span class="oven-badge">
+                      <IconFlame width="16" height="16" /> Oven
+                    </span>
+                  )}
+                  {s.text}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+      <p class="muted small">
+        {current === -1 ? 'All done. Enjoy!' : 'Tap a step when it’s done. The screen stays on while this tab is open.'}
+        {done.size > 0 && (
+          <>
+            {' '}
+            <button type="button" class="link" onClick={() => setDone(new Set())}>
+              Start over
+            </button>
+          </>
+        )}
+      </p>
+    </section>
+  )
+}

@@ -88,10 +88,17 @@ export interface LoggedItem {
 }
 
 /** A saved meal ("recipe" in the database, so it never gets confused with breakfast/lunch). */
+/** One cooking step. `bake` marks the oven part, highlighted on the recipe page. */
+export interface RecipeStep {
+  text: string
+  bake?: boolean
+}
+
 export interface Recipe extends Row {
   name: string
   notes?: string | null
   position?: number | null
+  steps?: RecipeStep[] | null
 }
 
 export interface RecipeItem extends Row {

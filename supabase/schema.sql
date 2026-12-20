@@ -168,3 +168,7 @@ end $$;
 create index if not exists recipe_items_recipe_id_idx on public.recipe_items (recipe_id);
 create index if not exists recipe_items_food_id_idx on public.recipe_items (food_id);
 create index if not exists food_log_recipe_id_idx on public.food_log (recipe_id);
+
+-- Cooking steps for a saved meal, shown on its recipe page.
+-- [{"text": "Preheat the oven to 180 °C", "bake": true}, …]; null when it has none.
+alter table public.recipes add column if not exists steps jsonb;

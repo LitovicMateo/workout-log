@@ -22,10 +22,11 @@ import { getTarget, setTarget, type FoodTarget } from '../food/target'
 import { int, one } from '../calc/format'
 import { go, href } from '../lib/router'
 import { useOnline } from '../lib/device'
-import type { Food, FoodLogEntry, LoggedItem } from '../db/types'
+import type { Food, FoodLogEntry, LoggedItem, Meal, RecipeStep } from '../db/types'
 import { MealPicker, Thumb } from './Food'
 import { Scanner } from './Scan'
-import { IconScan } from '../icons'
+import { IconFlame, IconScan } from '../icons'
+import { cleanSteps, isBake } from '../food/recipe'
 
 /* ---------- Shared pieces ---------- */
 
@@ -88,8 +89,14 @@ export const ingredientText = (m: SavedMeal) => {
 
 export function MealsList() {
   const meals = useLive(savedMeals, [], null as SavedMeal[] | null)
-  const [target] = useState<FoodTarget>(getTarget)
+  const [target, setT] = useState<FoodTarget>(getTarget)
   const [added, setAdded] = useState<Set<string>>(new Set())
+
+  function pickMeal(meal: Meal) {
+    const t = { ...target, meal }
+    setT(t)
+    setTarget(t)
+  }
 
   async function quickLog(m: SavedMeal) {
     await logMeal({ id: m.recipe.id, name: m.recipe.name }, loggedItems(m), target.meal, target.date)
@@ -99,6 +106,7 @@ export function MealsList() {
   if (meals === null) return null
   return (
     <div class="stack">
+      {meals.length > 0 && <MealPicker value={target.meal} onChange={pickMeal} date={target.date} />}
       {meals.length === 0 ? (
         <div class="empty">
           <h2>No saved meals yet</h2>
@@ -149,7 +157,13 @@ interface DraftItem {
   amount: AmountState
 }
 
-/** #/meal-edit/new or #/meal-edit/<recipeId>; "~fav" when opened from Favorites, to go back there instead of logging. */
+/** Where the meal editor was opened from, which decides where saving goes. */
+type EditFrom = 'fav' | 'recipe' | undefined
+
+/**
+ * #/meal-edit/new or #/meal-edit/<recipeId>. "~fav" when opened from Favorites, to go back
+ * there instead of logging; "~recipe" from Recipes, to show the recipe after saving.
+ */
 export function MealEdit({ param: raw }: { param: string }) {
   const [param, flag] = raw.split('~')
   const isNew = param === 'new'
@@ -162,14 +176,16 @@ export function MealEdit({ param: raw }: { param: string }) {
         <p class="muted">It was deleted, or hasn't synced to this phone yet.</p>
       </div>
     )
-  return <MealForm key={raw} meal={meal} fromFavorites={flag === 'fav'} />
+  return <MealForm key={raw} meal={meal} from={flag === 'fav' || flag === 'recipe' ? flag : undefined} />
 }
 
-function MealForm({ meal, fromFavorites = false }: { meal: SavedMeal | null; fromFavorites?: boolean }) {
+function MealForm({ meal, from }: { meal: SavedMeal | null; from: EditFrom }) {
+  const fromFavorites = from === 'fav'
   const [name, setName] = useState(meal?.recipe.name ?? '')
   const [items, setItems] = useState<DraftItem[]>(() =>
     (meal?.items ?? []).map((i) => ({ key: i.id, id: i.id, food: i.food, amount: startAmount(i.food, i.grams, i.portion_label) })),
   )
+  const [steps, setSteps] = useState<DraftStep[]>(() => (meal?.recipe.steps ?? []).map((s) => ({ ...s, key: crypto.randomUUID() })))
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
@@ -208,9 +224,12 @@ function MealForm({ meal, fromFavorites = false }: { meal: SavedMeal | null; fro
       name,
       notes: meal?.recipe.notes,
       items: items.map((i, n) => ({ id: i.id, food_id: i.food.id, grams: logged[n].grams, portion_label: logged[n].portion_label })),
+      steps: cleanSteps(steps),
     })
-    // From Favorites the meal is only saved; elsewhere you're usually about to eat it.
-    if (fromFavorites) history.back()
+    // From Favorites the meal is only saved; from Recipes you go to the recipe;
+    // elsewhere you're usually about to eat it.
+    if (fromFavorites || (from === 'recipe' && meal)) history.back()
+    else if (from === 'recipe') go('recipe', id, true)
     else go('meal-log', id, true)
   }
 
@@ -219,6 +238,7 @@ function MealForm({ meal, fromFavorites = false }: { meal: SavedMeal | null; fro
     if (!confirm) return setConfirm(true)
     await deleteMeal(meal.recipe.id)
     if (fromFavorites) history.back()
+    else if (from === 'recipe') go('recipes', undefined, true)
     else go('meals', undefined, true)
   }
 
@@ -256,8 +276,10 @@ function MealForm({ meal, fromFavorites = false }: { meal: SavedMeal | null; fro
       {items.length > 0 && <Totals t={t} grams={t.grams} />}
       {!amountsOk && <p class="error">Every ingredient needs an amount above 0.</p>}
 
+      <StepsEditor steps={steps} onChange={setSteps} />
+
       <button class="btn primary green" disabled={!valid || busy}>
-        {meal ? 'Save meal' : fromFavorites ? 'Save to favorites' : 'Create meal'}
+        {meal ? 'Save meal' : fromFavorites ? 'Save to favorites' : from === 'recipe' ? 'Save recipe' : 'Create meal'}
       </button>
       {fromFavorites && !meal && <p class="muted small">Saved without logging. Log it any time from Add food, with one tap.</p>}
       {meal && (
@@ -267,6 +289,67 @@ function MealForm({ meal, fromFavorites = false }: { meal: SavedMeal | null; fro
       )}
       {meal && <p class="muted small">Changes apply next time you log it. Days you've already logged keep what you ate then.</p>}
     </form>
+  )
+}
+
+/* ---------- Cooking steps ---------- */
+
+interface DraftStep extends RecipeStep {
+  key: string
+}
+
+/** The steps of a recipe: text, an oven toggle (guessed from the text until you set it), order. */
+function StepsEditor({ steps, onChange }: { steps: DraftStep[]; onChange: (s: DraftStep[]) => void }) {
+  const set = (key: string, patch: Partial<RecipeStep>) => onChange(steps.map((s) => (s.key === key ? { ...s, ...patch } : s)))
+  function move(i: number) {
+    const next = [...steps]
+    ;[next[i - 1], next[i]] = [next[i], next[i - 1]]
+    onChange(next)
+  }
+  function add() {
+    onChange([...steps, { key: crypto.randomUUID(), text: '' }])
+    // Focus the new step once it's drawn.
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.step-edit:last-of-type textarea')?.focus())
+  }
+
+  return (
+    <section class="stack tight">
+      <h3 class="list-title">Steps</h3>
+      {steps.length === 0 && <p class="muted">Optional: how to make it. Steps that use the oven are highlighted on the recipe page.</p>}
+      {steps.map((s, i) => {
+        const bake = isBake(s)
+        return (
+          <div key={s.key} class={`step-edit${bake ? ' bake' : ''}`}>
+            <span class="step-num" aria-hidden="true">
+              {i + 1}
+            </span>
+            <textarea
+              rows={2}
+              aria-label={`Step ${i + 1}`}
+              placeholder={i === 0 ? 'Preheat the oven to 180 °C' : 'Next step'}
+              value={s.text}
+              onInput={(e) => set(s.key, { text: e.currentTarget.value })}
+            />
+            <div class="step-tools">
+              <button type="button" class={`icon-btn small oven${bake ? ' on' : ''}`} aria-pressed={bake} aria-label={`Step ${i + 1} uses the oven`} onClick={() => set(s.key, { bake: !bake })}>
+                <IconFlame width="20" height="20" />
+              </button>
+              {i > 0 && (
+                <button type="button" class="icon-btn small" aria-label={`Move step ${i + 1} up`} onClick={() => move(i)}>
+                  ↑
+                </button>
+              )}
+              <button type="button" class="icon-btn small" aria-label={`Remove step ${i + 1}`} onClick={() => onChange(steps.filter((x) => x.key !== s.key))}>
+                ×
+              </button>
+            </div>
+          </div>
+        )
+      })}
+      <button type="button" class="btn" onClick={add}>
+        + Add step
+      </button>
+    </section>
   )
 }
 
@@ -508,6 +591,7 @@ function MealLogForm({ name, recipeId, rows: start, entry }: { name: string; rec
       )}
       {recipeId && (
         <div class="links">
+          <a href={href('recipe', recipeId)}>Recipe & steps</a>
           <a href={href('meal-edit', recipeId)}>Edit saved meal</a>
         </div>
       )}

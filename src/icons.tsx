@@ -85,6 +85,20 @@ export const IconEdit = (p: P) => (
   </Svg>
 )
 
+/** A flame: the oven step of a recipe. */
+export const IconFlame = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.3-5.4 3.6-7.6.4 1.6 1.3 2.7 2.4 3.3.2-2.8 1.5-5.3 3.4-7 .3 2.6 1.7 4.3 2.9 6 .9 1.3 1.7 2.7 1.7 4.8 0 3.9-3 6.7-7.5 6.7z M12 21c-1.6 0-2.7-1.1-2.7-2.6 0-1.7 1.4-2.7 2.3-4 .9 1.3 3.1 2.3 3.1 4 0 1.5-1.1 2.6-2.7 2.6z" />
+  </Svg>
+)
+
+/** A bowl: a saved meal. */
+export const IconMeal = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 11h18a9 8 0 0 1-18 0z M8 7.5c0-1.2 1-1.3 1-2.5 M12 7.5c0-1.2 1-1.3 1-2.5 M16 7.5c0-1.2 1-1.3 1-2.5" />
+  </Svg>
+)
+
 /** Outline when off; filled with the current colour when on. */
 export const IconStar = ({ on, ...p }: P & { on?: boolean }) => (
   <Svg {...p}>

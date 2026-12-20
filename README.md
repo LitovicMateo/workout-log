@@ -59,20 +59,27 @@ downloads.
   from the day before. Tap a meal's name to fold it to its calories, macros and share of your daily
   calorie and protein targets; it
   stays folded on every day until you open it again.
-- **Favorites:** your go-to foods, kept without logging anything. Food → Favorites lets
+- **Favorites:** your go-to foods, kept without logging anything. Recipes → Favorite ingredients lets
   you scan one product after another (the camera stays open, and each scan is added with
   a short confirmation), search, or enter a food from its label. You can also star a
   food on its page. Favorites sit at the top of Add food with one-tap logging at the
   amount you had last time, and first in the meal builder, which can scan too. Foods
   you eat often but haven't starred are suggested underneath. The pencil next to a food
   (here or on its page) changes its name and brand; days already logged keep the old name.
-- **Meals:** combine foods into a saved meal (Add food or Favorites → Create a meal; from
-  Favorites it is only saved, not logged), with the amounts
+- **Meals:** combine foods into a saved meal (Today → Meal, Add food → Create a meal, or Recipes → + New; from
+  Recipes it is only saved, not logged), with the amounts
   you usually have. One tap logs the whole meal as a single row on the day; open it to
   untick what you skipped or change an amount just for that time. A logged meal keeps
   its own copy of the ingredients, so editing the saved meal later never changes past
   days. In the database a saved meal is a `recipe`, so it can't be confused with the
   breakfast/lunch slot.
+- **Recipes:** Food has two tabs in the bottom bar: Diary (what you ate) and Recipes. Recipes shows each saved meal as a recipe, with an Ingredients tab
+  (amounts, tick them off as you go) and a Steps tab. Steps that use the oven get a warm
+  orange border, glowing when it's the step you're on; the oven toggle is guessed from
+  the text (bake, oven, 180 °C, peći, pećnica) and can be switched. The screen stays on
+  while the steps are open. **Copy for Todoist** puts the ingredients on the clipboard,
+  one per line: paste into Todoist's Add task and choose "Add N tasks". **Share list**
+  sends the same text to any app on the phone.
 - **Budget:** set daily calorie and protein targets in Settings. Calories burned in
   logged workouts are added to the day, so a 300 kcal ride means 300 kcal more to eat.
 - A food with a barcode gets an id derived from that barcode, so scanning the same new
@@ -133,6 +140,8 @@ its own it can't read anything, because every table has row-level security.
    [`004_meals_favorites.sql`](supabase/migrations/004_meals_favorites.sql) adds
    favorites and saved meals to databases set up before that feature. Run it before
    deploying the version that has them, or syncing fails.
+   [`005_recipe_steps.sql`](supabase/migrations/005_recipe_steps.sql) adds recipe steps;
+   the same applies.
    Settings → Status tells you if it is missing.
 3. **Authentication → Users → Add user → Create new user**. Enter your email,
    tick *Auto confirm user*. You won't need the password.

@@ -1,7 +1,7 @@
 import { db, localDate } from './local'
 import { remove, save, type Change } from './write'
 import { eatenAt } from './food'
-import type { Food, LoggedItem, Meal, Recipe, RecipeItem } from './types'
+import type { Food, LoggedItem, Meal, Recipe, RecipeItem, RecipeStep } from './types'
 import { itemFor, sumItems, usageCounts } from '../food/meals'
 import { byName } from '../lib/text'
 
@@ -84,6 +84,8 @@ export interface MealDraft {
   name: string
   notes?: string | null
   items: { id?: string; food_id: string; grams: number; portion_label: string | null }[]
+  /** Left out: keep the steps it has. */
+  steps?: RecipeStep[]
 }
 
 /** Saves the meal and its ingredients in one go; ingredients you removed are deleted. */
@@ -94,7 +96,15 @@ export async function saveMeal(draft: MealDraft): Promise<string> {
   const keep = new Set(draft.items.map((i) => i.id).filter(Boolean))
   const now = new Date().toISOString()
   const changes: Change[] = [
-    { table: 'recipes', row: { ...(existing ?? {}), id, name: draft.name.trim(), notes: draft.notes?.trim() || null, deleted_at: null } },
+    { table: 'recipes', row: {
+        ...(existing ?? {}),
+        id,
+        name: draft.name.trim(),
+        notes: draft.notes?.trim() || null,
+        steps: draft.steps === undefined ? (existing?.steps ?? null) : draft.steps.length ? draft.steps : null,
+        deleted_at: null,
+      },
+    },
     ...draft.items.map((i, position) => ({
       table: 'recipe_items' as const,
       row: { ...(before.find((b) => b.id === i.id) ?? {}), id: i.id ?? crypto.randomUUID(), recipe_id: id, food_id: i.food_id, position, grams: i.grams, portion_label: i.portion_label, deleted_at: null },

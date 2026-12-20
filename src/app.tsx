@@ -13,6 +13,7 @@ import { Trends } from './views/Trends'
 import { FoodAdd, FoodDay, FoodEdit, FoodItem } from './views/Food'
 import { MealEdit, MealLog, MealsList } from './views/Meals'
 import { Favorites } from './views/Favorites'
+import { Library, RecipeView } from './views/Recipes'
 import { Scan } from './views/Scan'
 import { RoutineEditor, Train } from './views/Train'
 import { WorkoutView } from './views/WorkoutView'
@@ -20,19 +21,20 @@ import { ExerciseDetail, ExercisePicker } from './views/Exercises'
 import { CardioForm, cardioTitle } from './views/CardioForm'
 import { adjustRest, stopRest, useRest } from './lib/rest'
 import { useThemeColor } from './lib/theme'
-import { IconFood, IconHistory, IconSettings, IconToday, IconTrain } from './icons'
+import { IconFood, IconHistory, IconMeal, IconSettings, IconToday, IconTrain } from './icons'
 
 const TABS: { route: Route; label: string; Icon: ComponentType }[] = [
   { route: 'today', label: 'Today', Icon: IconToday },
   { route: 'train', label: 'Train', Icon: IconTrain },
-  { route: 'food', label: 'Food', Icon: IconFood },
+  { route: 'food', label: 'Diary', Icon: IconFood },
+  { route: 'recipes', label: 'Recipes', Icon: IconMeal },
   { route: 'history', label: 'History', Icon: IconHistory },
 ]
 
 const TITLES: Record<Route, string> = {
   today: 'Today',
   train: 'Train',
-  food: 'Food',
+  food: 'Diary',
   history: 'History',
   settings: 'Settings',
   cardio: '',
@@ -49,6 +51,8 @@ const TITLES: Record<Route, string> = {
   favorites: 'Favorites',
   'meal-edit': 'Edit meal',
   'meal-log': 'Log meal',
+  recipes: 'Recipes',
+  recipe: 'Recipe',
 }
 
 /** Sub-screens get a back button and keep their tab lit. */
@@ -64,9 +68,10 @@ const PARENT: Partial<Record<Route, Route>> = {
   'food-entry': 'food',
   'food-edit': 'food',
   meals: 'food',
-  favorites: 'food',
-  'meal-edit': 'food',
+  favorites: 'recipes',
+  'meal-edit': 'recipes',
   'meal-log': 'food',
+  recipe: 'recipes',
 }
 
 type SignedIn = Extract<AuthState, { status: 'in' }>
@@ -108,7 +113,7 @@ function Shell({ auth, sync }: { auth: SignedIn; sync: boolean }) {
         : route === 'food-edit'
           ? param?.startsWith('new') ? (param.endsWith('~fav') ? 'New favorite' : 'New food') : 'Edit food'
           : route === 'meal-edit'
-          ? param?.startsWith('new') ? 'New meal' : 'Edit meal'
+          ? `${param?.startsWith('new') ? 'New' : 'Edit'} ${param?.endsWith('~recipe') ? 'recipe' : 'meal'}`
           : route === 'food-entry' && param === 'quick'
             ? 'Quick add'
             : TITLES[route]
@@ -164,6 +169,8 @@ function Shell({ auth, sync }: { auth: SignedIn; sync: boolean }) {
         {route === 'favorites' && <Favorites />}
         {route === 'meal-edit' && param && <MealEdit key={param} param={param} />}
         {route === 'meal-log' && param && <MealLog key={param} recipeId={param} />}
+        {route === 'recipes' && <Library />}
+        {route === 'recipe' && param && <RecipeView key={param} id={param} />}
       </main>
 
       <RestBar />

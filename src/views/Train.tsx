@@ -106,7 +106,7 @@ function ActiveCard({ workout }: { workout: Workout }) {
 function Tile(props: { tone: string; Icon: ComponentType; title: string; text: string; to: string }) {
   const { tone, Icon, title, text, to } = props
   return (
-    <a class={`card tile link ${tone}`} href={to}>
+    <a class={`card tile ${tone}`} href={to}>
       <div class="tile-icon">
         <Icon />
       </div>
