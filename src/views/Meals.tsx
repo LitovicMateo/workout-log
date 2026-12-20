@@ -79,7 +79,7 @@ function Totals({ t, grams }: { t: Nutrients; grams?: number }) {
   )
 }
 
-const ingredientText = (m: SavedMeal) => {
+export const ingredientText = (m: SavedMeal) => {
   const names = m.items.map((i) => i.food.name)
   return names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ')
 }
@@ -149,7 +149,9 @@ interface DraftItem {
   amount: AmountState
 }
 
-export function MealEdit({ param }: { param: string }) {
+/** #/meal-edit/new or #/meal-edit/<recipeId>; "~fav" when opened from Favorites, to go back there instead of logging. */
+export function MealEdit({ param: raw }: { param: string }) {
+  const [param, flag] = raw.split('~')
   const isNew = param === 'new'
   const meal = useLive(() => (isNew ? Promise.resolve(null) : savedMeal(param)), [param], undefined as SavedMeal | null | undefined)
   if (meal === undefined) return <div class="empty">Loading…</div>
@@ -160,10 +162,10 @@ export function MealEdit({ param }: { param: string }) {
         <p class="muted">It was deleted, or hasn't synced to this phone yet.</p>
       </div>
     )
-  return <MealForm key={param} meal={meal} />
+  return <MealForm key={raw} meal={meal} fromFavorites={flag === 'fav'} />
 }
 
-function MealForm({ meal }: { meal: SavedMeal | null }) {
+function MealForm({ meal, fromFavorites = false }: { meal: SavedMeal | null; fromFavorites?: boolean }) {
   const [name, setName] = useState(meal?.recipe.name ?? '')
   const [items, setItems] = useState<DraftItem[]>(() =>
     (meal?.items ?? []).map((i) => ({ key: i.id, id: i.id, food: i.food, amount: startAmount(i.food, i.grams, i.portion_label) })),
@@ -207,14 +209,17 @@ function MealForm({ meal }: { meal: SavedMeal | null }) {
       notes: meal?.recipe.notes,
       items: items.map((i, n) => ({ id: i.id, food_id: i.food.id, grams: logged[n].grams, portion_label: logged[n].portion_label })),
     })
-    go('meal-log', id, true)
+    // From Favorites the meal is only saved; elsewhere you're usually about to eat it.
+    if (fromFavorites) history.back()
+    else go('meal-log', id, true)
   }
 
   async function onDelete() {
     if (!meal) return
     if (!confirm) return setConfirm(true)
     await deleteMeal(meal.recipe.id)
-    go('meals', undefined, true)
+    if (fromFavorites) history.back()
+    else go('meals', undefined, true)
   }
 
   if (picking) return <IngredientPicker onPick={add} added={new Set(items.map((i) => i.food.id))} />
@@ -252,8 +257,9 @@ function MealForm({ meal }: { meal: SavedMeal | null }) {
       {!amountsOk && <p class="error">Every ingredient needs an amount above 0.</p>}
 
       <button class="btn primary green" disabled={!valid || busy}>
-        {meal ? 'Save meal' : 'Create meal'}
+        {meal ? 'Save meal' : fromFavorites ? 'Save to favorites' : 'Create meal'}
       </button>
+      {fromFavorites && !meal && <p class="muted small">Saved without logging. Log it any time from Add food, with one tap.</p>}
       {meal && (
         <button type="button" class={`btn ${confirm ? 'danger' : 'ghost'}`} onClick={onDelete}>
           {confirm ? 'Tap again to delete this meal' : 'Delete meal'}

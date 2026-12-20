@@ -51,18 +51,22 @@ downloads.
   product is saved to your foods. Not found? Enter it once from the label (per 100 g or
   per serving) and it is saved for next time.
 - **Search:** your saved foods as you type; Open Food Facts when you tap Search (its
-  limit is 10 searches a minute, so it never searches on each keystroke).
+  limit is 10 searches a minute, so it never searches on each keystroke). Accents are
+  ignored, so "cokolada" finds "Čokolada" and "duvec" finds "Đuveč".
 - **Logging:** grams or a portion (a serving, a whole small pack, or portions you add),
   per meal and day. Recent foods remember the amount you had last time, for one-tap
   logging. Quick add takes just calories. An empty meal offers to copy the same meal
-  from the day before.
+  from the day before. Tap a meal's name to fold it to its calories and macros; it
+  stays folded on every day until you open it again.
 - **Favorites:** your go-to foods, kept without logging anything. Food → Favorites lets
   you scan one product after another (the camera stays open, and each scan is added with
   a short confirmation), search, or enter a food from its label. You can also star a
   food on its page. Favorites sit at the top of Add food with one-tap logging at the
   amount you had last time, and first in the meal builder, which can scan too. Foods
-  you eat often but haven't starred are suggested underneath.
-- **Meals:** combine foods into a saved meal (Add food → Create a meal), with the amounts
+  you eat often but haven't starred are suggested underneath. The pencil next to a food
+  (here or on its page) changes its name and brand; days already logged keep the old name.
+- **Meals:** combine foods into a saved meal (Add food or Favorites → Create a meal; from
+  Favorites it is only saved, not logged), with the amounts
   you usually have. One tap logs the whole meal as a single row on the day; open it to
   untick what you skipped or change an amount just for that time. A logged meal keeps
   its own copy of the ingredients, so editing the saved meal later never changes past

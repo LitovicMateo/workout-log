@@ -3,6 +3,7 @@ import { remove, save } from './write'
 import type { Food, FoodLogEntry, Meal } from './types'
 import { forGrams } from '../food/nutrition'
 import { lookupBarcode, toFood, type OffProduct } from '../food/off'
+import { byName, matchesAll } from '../lib/text'
 
 const now = () => new Date().toISOString()
 const live = <T extends { deleted_at?: string | null }>(r: T | undefined): r is T => !!r && !r.deleted_at
@@ -46,6 +47,16 @@ export async function saveFood(draft: FoodDraft): Promise<string> {
   const existing = await db.foods.get(id)
   await save({ table: 'foods', row: { ...(existing ?? {}), ...draft, id, deleted_at: null } })
   return id
+}
+
+/**
+ * Changes only a food's name and brand. Entries already in the log keep the name they
+ * were logged with; a re-scan keeps yours, since a food you have isn't overwritten.
+ */
+export async function renameFood(food: Food, name: string, brand: string): Promise<void> {
+  const n = name.trim()
+  if (!n) return
+  await save({ table: 'foods', row: { ...food, name: n, brand: brand.trim() || null } })
 }
 
 export const deleteFood = (id: string) => remove('foods', id)
@@ -165,15 +176,14 @@ export async function recentFoods(limit = 30): Promise<RecentFood[]> {
   return foods.flatMap((f) => (live(f) ? [{ food: f, ...seen.get(f.id)! }] : []))
 }
 
-/** Your saved foods matching every word typed, by name or brand. */
+/** Your saved foods matching every word typed, by name or brand. "cokolada" finds "Čokolada". */
 export async function searchLocal(q: string, limit = 30): Promise<Food[]> {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  if (!words.length) return []
+  if (!q.trim()) return []
   const hits = await db.foods
-    .filter((f) => !f.deleted_at && words.every((w) => `${f.name} ${f.brand ?? ''} ${f.barcode ?? ''}`.toLowerCase().includes(w)))
+    .filter((f) => !f.deleted_at && matchesAll(`${f.name} ${f.brand ?? ''} ${f.barcode ?? ''}`, q))
     .limit(limit)
     .toArray()
-  return hits.sort((a, b) => a.name.localeCompare(b.name))
+  return hits.sort(byName)
 }
 
 export type BarcodeResult = { id: string } | { missing: 'not-found' | 'offline' }

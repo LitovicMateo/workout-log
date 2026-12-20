@@ -108,7 +108,7 @@ function Shell({ auth, sync }: { auth: SignedIn; sync: boolean }) {
         : route === 'food-edit'
           ? param?.startsWith('new') ? (param.endsWith('~fav') ? 'New favorite' : 'New food') : 'Edit food'
           : route === 'meal-edit'
-          ? param === 'new' ? 'New meal' : 'Edit meal'
+          ? param?.startsWith('new') ? 'New meal' : 'Edit meal'
           : route === 'food-entry' && param === 'quick'
             ? 'Quick add'
             : TITLES[route]

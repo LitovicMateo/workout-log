@@ -2,15 +2,16 @@ import { useState } from 'preact/hooks'
 import { db } from '../db/local'
 import { useLive } from '../db/queries'
 import { saveOffProduct, searchLocal } from '../db/food'
-import { favoriteFoods, setFavorite, suggestedFavorites } from '../db/meals'
+import { favoriteFoods, mealTotals, savedMeals, setFavorite, suggestedFavorites, type SavedMeal } from '../db/meals'
 import { brandOf, kcalPer100, nameOf, OffError, searchProducts, type OffProduct } from '../food/off'
 import { int } from '../calc/format'
 import { href } from '../lib/router'
 import { useOnline } from '../lib/device'
-import { IconScan, IconStar } from '../icons'
+import { IconEdit, IconScan, IconStar } from '../icons'
 import type { Food } from '../db/types'
 import { Scanner } from './Scan'
-import { Thumb } from './Food'
+import { NameEditor, Thumb } from './Food'
+import { ingredientText } from './Meals'
 
 const per100 = (f: Food) => [f.brand, f.kcal_100g != null ? `${int(f.kcal_100g)} kcal / 100 g` : 'no calorie data'].filter(Boolean).join(' · ')
 
@@ -29,8 +30,10 @@ async function star(id: string): Promise<string> {
  */
 export function Favorites() {
   const [mode, setMode] = useState<'list' | 'scan' | 'search'>('list')
+  const [editing, setEditing] = useState<string | null>(null)
   const favorites = useLive(favoriteFoods, [], null as Food[] | null)
   const suggested = useLive(() => suggestedFavorites(8), [], [] as Food[])
+  const meals = useLive(savedMeals, [], [] as SavedMeal[])
 
   if (favorites === null) return null
   return (
@@ -55,7 +58,7 @@ export function Favorites() {
       <section class="stack tight">
         <div class="section-head">
           <h3 class="list-title">
-            {favorites.length} favorite{favorites.length === 1 ? '' : 's'}
+            {favorites.length} food{favorites.length === 1 ? '' : 's'}
           </h3>
         </div>
         {favorites.length === 0 ? (
@@ -65,18 +68,27 @@ export function Favorites() {
           </div>
         ) : (
           <div class="list">
-            {favorites.map((f) => (
-              <div key={f.id} class="food-row">
-                <Thumb src={f.image_url} />
-                <a class="food-text" href={href('food-item', f.id)}>
-                  <b>{f.name}</b>
-                  <span class="muted">{per100(f)}</span>
-                </a>
-                <button class="icon-btn star on" aria-label={`Remove ${f.name} from favorites`} onClick={() => setFavorite(f, false)}>
-                  <IconStar on />
-                </button>
-              </div>
-            ))}
+            {favorites.map((f) =>
+              editing === f.id ? (
+                <div key={f.id} class="food-row editing">
+                  <NameEditor food={f} onDone={() => setEditing(null)} />
+                </div>
+              ) : (
+                <div key={f.id} class="food-row">
+                  <Thumb src={f.image_url} />
+                  <a class="food-text" href={href('food-item', f.id)}>
+                    <b>{f.name}</b>
+                    <span class="muted">{per100(f)}</span>
+                  </a>
+                  <button class="icon-btn small" aria-label={`Edit name and brand of ${f.name}`} onClick={() => setEditing(f.id)}>
+                    <IconEdit width="20" height="20" />
+                  </button>
+                  <button class="icon-btn star on" aria-label={`Remove ${f.name} from favorites`} onClick={() => setFavorite(f, false)}>
+                    <IconStar on />
+                  </button>
+                </div>
+              ),
+            )}
           </div>
         )}
       </section>
@@ -97,6 +109,36 @@ export function Favorites() {
       <a class="btn" href={href('food-edit', 'new~fav')}>
         Create a food from its label
       </a>
+
+      <section class="stack tight">
+        <div class="section-head">
+          <h3 class="list-title">
+            {meals.length} meal{meals.length === 1 ? '' : 's'}
+          </h3>
+        </div>
+        {meals.length === 0 ? (
+          <p class="muted">Combine your favorites into a meal you eat often, like your usual breakfast. It's saved, not logged, and you can log it with one tap later.</p>
+        ) : (
+          <div class="list">
+            {meals.map((m) => (
+              <a key={m.recipe.id} class="food-row" href={href('meal-edit', `${m.recipe.id}~fav`)} aria-label={`Edit ${m.recipe.name}`}>
+                <span class="food-text">
+                  <b>{m.recipe.name}</b>
+                  <span class="muted">
+                    {int(mealTotals(m).kcal)} kcal · {ingredientText(m)}
+                  </span>
+                </span>
+                <span class="icon-btn small" aria-hidden="true">
+                  <IconEdit width="20" height="20" />
+                </span>
+              </a>
+            ))}
+          </div>
+        )}
+        <a class="btn" href={href('meal-edit', 'new~fav')}>
+          Create a meal
+        </a>
+      </section>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { db, localDate } from '../db/local'
 import { activities, getProfile, useLive, type Activity } from '../db/queries'
 import {
@@ -10,6 +10,7 @@ import {
   logFood,
   quickAdd,
   recentFoods,
+  renameFood,
   resolveBarcode,
   saveFood,
   saveOffProduct,
@@ -24,7 +25,7 @@ import { addDays, dayName, getTarget, setTarget, type FoodTarget } from '../food
 import { int, num, one } from '../calc/format'
 import { go, href } from '../lib/router'
 import { useOnline } from '../lib/device'
-import { IconScan, IconStar } from '../icons'
+import { IconEdit, IconScan, IconStar } from '../icons'
 import { favoriteFoods, lastAmounts, logMeal, loggedItems, savedMeals, setFavorite, suggestedFavorites, type SavedMeal } from '../db/meals'
 import { startAmount, gramsOf } from '../food/meals'
 import { MealEntry, MealRow } from './Meals'
@@ -42,9 +43,18 @@ export function FoodDay({ date }: { date: string | null }) {
   const acts = useLive(() => activities(new Date(Date.parse(day) - 2 * 86400000).toISOString()), [day], [] as Activity[])
   const burned = acts.filter((a) => localDate(new Date(a.started_at)) === day).reduce((s, a) => s + (a.kcal_active ?? 0), 0)
 
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+
   const list = entries ?? []
   const t = totals(list)
   const target = profile?.kcal_target ?? null
+
+  function toggle(meal: Meal) {
+    const next = new Set(collapsed)
+    if (!next.delete(meal)) next.add(meal)
+    setCollapsed(next)
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]))
+  }
 
   function add(meal: Meal) {
     setTarget({ date: day, meal })
@@ -85,17 +95,43 @@ export function FoodDay({ date }: { date: string | null }) {
       {MEALS.map(({ id, label }) => {
         const items = list.filter((e) => e.meal === id)
         const prev = before.filter((e) => e.meal === id)
-        const kcal = items.reduce((s, e) => s + e.kcal, 0)
+        const sum = totals(items)
+        const shut = items.length > 0 && collapsed.has(id)
         return (
-          <section key={id} class={`card meal meal-${id}`}>
+          <section key={id} class={`card meal meal-${id}${shut ? ' shut' : ''}`}>
             <div class="meal-head">
-              <span class="meal-dot" aria-hidden="true" />
-              <h2>{label}</h2>
-              {items.length > 0 && <span class="muted">{int(kcal)} kcal</span>}
+              {items.length > 0 ? (
+                <button type="button" class="meal-toggle" aria-expanded={!shut} aria-controls={`meal-${id}-items`} onClick={() => toggle(id)}>
+                  <span class="meal-dot" aria-hidden="true" />
+                  <h2>{label}</h2>
+                  <span class="muted">{int(sum.kcal)} kcal</span>
+                  <span class="chev" aria-hidden="true">›</span>
+                </button>
+              ) : (
+                <>
+                  <span class="meal-dot" aria-hidden="true" />
+                  <h2>{label}</h2>
+                </>
+              )}
               <button class="btn small" onClick={() => add(id)} aria-label={`Add to ${label}`}>
                 + Add
               </button>
             </div>
+            {shut && (
+              <div class="meal-sum muted">
+                <span>{items.length} item{items.length === 1 ? '' : 's'}</span>
+                <span>
+                  <b>{int(sum.protein_g ?? 0)}</b> g protein
+                </span>
+                <span>
+                  <b>{int(sum.carbs_g ?? 0)}</b> g carbs
+                </span>
+                <span>
+                  <b>{int(sum.fat_g ?? 0)}</b> g fat
+                </span>
+              </div>
+            )}
+            <div id={`meal-${id}-items`} class="meal-items" hidden={shut}>
             {items.map((e) => (
               <a key={e.id} class="food-row" href={href('food-entry', e.id)}>
                 <span class="food-text">
@@ -109,6 +145,7 @@ export function FoodDay({ date }: { date: string | null }) {
                 <span class="food-kcal">{int(e.kcal)}</span>
               </a>
             ))}
+            </div>
             {!items.length && entries && prev.length > 0 && (
               <button class="btn ghost small left" onClick={() => copyEntries(prev, day, id)}>
                 Same as {day === today ? 'yesterday' : 'the day before'}: {prev.length} item{prev.length === 1 ? '' : 's'}, {int(prev.reduce((s, e) => s + e.kcal, 0))} kcal
@@ -122,6 +159,17 @@ export function FoodDay({ date }: { date: string | null }) {
       </p>
     </div>
   )
+}
+
+/** Meals you folded away stay folded, on every day, until you open them again. */
+const COLLAPSED_KEY = 'food:collapsed'
+function readCollapsed(): Set<Meal> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]')
+    return new Set(Array.isArray(v) ? v.filter((m): m is Meal => MEALS.some((x) => x.id === m)) : [])
+  } catch {
+    return new Set()
+  }
 }
 
 /** Today's meal by the clock; for past days, the first meal. */
@@ -450,6 +498,56 @@ export function Thumb({ src }: { src?: string | null }) {
   return src ? <img class="thumb" src={src} alt="" loading="lazy" /> : <span class="thumb blank" aria-hidden="true" />
 }
 
+/**
+ * A saved food's name and brand, edited in place. Not a <form>: it sits inside the log form,
+ * so Enter is handled here and kept from submitting that.
+ */
+export function NameEditor({ food, onDone }: { food: Food; onDone: () => void }) {
+  const [name, setName] = useState(food.name)
+  const [brand, setBrand] = useState(food.brand ?? '')
+  const [busy, setBusy] = useState(false)
+  const ok = name.trim().length > 0
+  const first = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    first.current?.focus()
+    first.current?.select()
+  }, [])
+
+  async function onSave() {
+    if (!ok || busy) return
+    setBusy(true)
+    await renameFood(food, name, brand)
+    onDone()
+  }
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      void onSave()
+    } else if (e.key === 'Escape') onDone()
+  }
+
+  return (
+    <div class="name-edit stack tight" role="group" aria-label={`Rename ${food.name}`}>
+      <label class="field">
+        <span>Name</span>
+        <input value={name} onInput={(e) => setName(e.currentTarget.value)} onKeyDown={onKey} enterKeyHint="next" ref={first} />
+      </label>
+      <label class="field">
+        <span>Brand</span>
+        <input value={brand} onInput={(e) => setBrand(e.currentTarget.value)} onKeyDown={onKey} enterKeyHint="done" placeholder="None" />
+      </label>
+      <div class="grid2">
+        <button type="button" class="btn" onClick={onDone}>
+          Cancel
+        </button>
+        <button type="button" class="btn primary green" onClick={() => void onSave()} disabled={!ok || busy}>
+          Save
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /* ---------- Log a food / edit an entry ---------- */
 
 /** #/food-item/<foodId> adds; #/food-entry/<entryId> edits; #/food-entry/quick is quick add. */
@@ -502,6 +600,7 @@ function LogForm({ food, entry, last }: { food: Food; entry: FoodLogEntry | null
   const [target, setT] = useState<FoodTarget>(() => (entry ? { date: entry.log_date, meal: entry.meal } : getTarget()))
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
+  const [renaming, setRenaming] = useState(false)
 
   const portion: Portion | undefined = food.portions[unit]
   const q = num(qty) ?? 0
@@ -533,12 +632,18 @@ function LogForm({ food, entry, last }: { food: Food; entry: FoodLogEntry | null
 
   return (
     <form class="stack" onSubmit={onSave}>
+      {renaming ? (
+        <NameEditor food={food} onDone={() => setRenaming(false)} />
+      ) : (
       <div class="food-head">
         <Thumb src={food.image_url} />
         <div class="grow">
           <h2>{food.name}</h2>
           <span class="muted">{[food.brand, food.barcode].filter(Boolean).join(' · ')}</span>
         </div>
+        <button type="button" class="icon-btn" aria-label="Edit name and brand" onClick={() => setRenaming(true)}>
+          <IconEdit />
+        </button>
         <button
           type="button"
           class={`icon-btn star${food.favorite ? ' on' : ''}`}
@@ -549,6 +654,7 @@ function LogForm({ food, entry, last }: { food: Food; entry: FoodLogEntry | null
           <IconStar on={!!food.favorite} />
         </button>
       </div>
+      )}
 
       {food.kcal_100g == null && (
         <div class="card warn">

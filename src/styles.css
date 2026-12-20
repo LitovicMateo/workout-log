@@ -573,3 +573,21 @@ a.tile.link:active { background: var(--panel); }
   animation: flash 2.4s ease forwards;
 }
 @keyframes flash { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+
+/* Collapsible meals */
+.meal-items { display: flex; flex-direction: column; gap: 4px; }
+.meal-items[hidden] { display: none; }
+.meal-toggle {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.meal-toggle h2 { flex: 1; font-size: 18px; }
+.meal-toggle .chev { font-size: 22px; line-height: 1; color: var(--muted); transform: rotate(90deg); transition: transform .15s; }
+.meal.shut .meal-toggle .chev { transform: rotate(0deg); }
+.meal-sum { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; padding: 0 0 2px 20px; }
+.meal-sum b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Rename a food in place */
+.food-row.editing { display: block; cursor: default; padding: 12px 0; }
+.name-edit { width: 100%; }
+.name-edit .field input { background: var(--panel); border-color: transparent; }

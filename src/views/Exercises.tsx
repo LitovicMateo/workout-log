@@ -8,6 +8,7 @@ import { e1rm } from '../calc/strength'
 import { int, one } from '../calc/format'
 import { go, href } from '../lib/router'
 import type { Tracking } from '../db/types'
+import { matchesAll } from '../lib/text'
 
 const PAGE = 60
 
@@ -34,12 +35,11 @@ export function ExercisePicker({ target }: { target: string | null }) {
   if (error) return <p class="error">{error}. Check your connection and try again.</p>
   if (!catalog) return <div class="empty">Loading 887 exercises…</div>
 
-  const tokens = q.toLowerCase().split(/\s+/).filter(Boolean)
   const filtered = catalog.list.filter(
     (e) =>
       (!muscle || e.primaryMuscles.includes(muscle)) &&
       (!equip || e.equipment === equip) &&
-      tokens.every((t) => e.name.toLowerCase().includes(t)),
+      (!q.trim() || matchesAll(e.name, q)),
   )
   // Exercises you've done before come first.
   const mine = filtered.filter((e) => used.has(e.id))

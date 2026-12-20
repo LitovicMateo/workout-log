@@ -3,6 +3,7 @@ import { remove, save, type Change } from './write'
 import { eatenAt } from './food'
 import type { Food, LoggedItem, Meal, Recipe, RecipeItem } from './types'
 import { itemFor, sumItems, usageCounts } from '../food/meals'
+import { byName } from '../lib/text'
 
 const live = <T extends { deleted_at?: string | null }>(r: T | undefined): r is T => !!r && !r.deleted_at
 const byPos = (a: { position?: number | null }, b: { position?: number | null }) => (a.position ?? 0) - (b.position ?? 0)
@@ -15,7 +16,7 @@ export async function setFavorite(food: Food, favorite: boolean): Promise<void> 
 
 export async function favoriteFoods(): Promise<Food[]> {
   const all = await db.foods.filter((f) => !!f.favorite && !f.deleted_at).toArray()
-  return all.sort((a, b) => a.name.localeCompare(b.name))
+  return all.sort(byName)
 }
 
 /** Foods you eat most (last 90 days, meal ingredients included) that aren't starred yet. */
@@ -62,7 +63,7 @@ export async function savedMeals(): Promise<SavedMeal[]> {
   const items = (await db.recipe_items.where('recipe_id').anyOf(recipes.map((r) => r.id)).toArray()).filter(live)
   const all = await withFoods(items)
   return recipes
-    .sort((a, b) => byPos(a, b) || a.name.localeCompare(b.name))
+    .sort((a, b) => byPos(a, b) || byName(a, b))
     .map((recipe) => ({ recipe, items: all.filter((i) => i.recipe_id === recipe.id).sort(byPos) }))
 }
 

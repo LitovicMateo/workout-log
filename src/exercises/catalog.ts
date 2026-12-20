@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { liveQuery } from 'dexie'
 import { db } from '../db/local'
 import type { CustomExercise, Tracking } from '../db/types'
+import { byName } from '../lib/text'
 
 /** Pinned free-exercise-db release. public/data/exercises.json is its dist file. */
 export const FEDB_VERSION = '1.1.0'
@@ -104,7 +105,7 @@ export function useCatalog(): { catalog: Catalog | null; error: string | null } 
   }, [])
 
   if (!raw) return { catalog: null, error }
-  const list = [...raw, ...custom.map(fromCustom)].sort((a, b) => a.name.localeCompare(b.name))
+  const list = [...raw, ...custom.map(fromCustom)].sort(byName)
   return { catalog: { list, byId: new Map(list.map((e) => [e.id, e])) }, error }
 }
 
