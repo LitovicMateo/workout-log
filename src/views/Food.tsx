@@ -70,13 +70,16 @@ export function FoodDay({ date }: { date: string | null }) {
 
       <Budget eaten={t} burned={burned} target={target} proteinTarget={profile?.protein_g ?? null} />
 
-      <div class="grid2">
+      <div class="grid3 food-actions">
         <button class="btn primary green" onClick={scan}>
           <IconScan /> Scan
         </button>
         <button class="btn" onClick={() => add(getTarget().date === day ? getTarget().meal : defaultMeal(day))}>
-          Search foods
+          Search
         </button>
+        <a class="btn" href={href('favorites')}>
+          <IconStar width="18" height="18" class="star-ico" /> Favorites
+        </a>
       </div>
 
       {MEALS.map(({ id, label }) => {
@@ -84,8 +87,9 @@ export function FoodDay({ date }: { date: string | null }) {
         const prev = before.filter((e) => e.meal === id)
         const kcal = items.reduce((s, e) => s + e.kcal, 0)
         return (
-          <section key={id} class="card meal">
+          <section key={id} class={`card meal meal-${id}`}>
             <div class="meal-head">
+              <span class="meal-dot" aria-hidden="true" />
               <h2>{label}</h2>
               {items.length > 0 && <span class="muted">{int(kcal)} kcal</span>}
               <button class="btn small" onClick={() => add(id)} aria-label={`Add to ${label}`}>
@@ -320,7 +324,12 @@ export function FoodAdd() {
 
       {!typing && (
         <section class="stack tight">
-          <h3 class="list-title">Favorites</h3>
+          <div class="section-head">
+            <h3 class="list-title">Favorites</h3>
+            <a class="link small" href={href('favorites')}>
+              Add &amp; edit
+            </a>
+          </div>
           {favorites.length > 0 && (
             <div class="list">
               {favorites.map((f) => {
@@ -342,7 +351,11 @@ export function FoodAdd() {
               })}
             </div>
           )}
-          {!favorites.length && <p class="muted">Tap the star on a food's page to keep it here.</p>}
+          {!favorites.length && (
+            <p class="muted">
+              Keep the foods you eat most here. <a class="link" href={href('favorites')}>Scan them once</a> and log them with one tap.
+            </p>
+          )}
           {suggested.length > 0 && (
             <div class="suggest">
               <span class="muted small">You eat these often. Star them:</span>
@@ -721,15 +734,17 @@ const NUTRIENTS = [
 type NutrientKey = (typeof NUTRIENTS)[number][0]
 
 /** #/food-edit/new, #/food-edit/new-<barcode>, or #/food-edit/<foodId>. */
-export function FoodEdit({ param }: { param: string }) {
+export function FoodEdit({ param: raw }: { param: string }) {
+  // "~fav": created from Favorites, so star it and go back there instead of logging it.
+  const [param, flag] = raw.split('~')
   const isNew = param === 'new' || param.startsWith('new-')
   const food = useLive(() => (isNew ? Promise.resolve(null) : db.foods.get(param)), [param], undefined as Food | null | undefined)
   if (!isNew && food === undefined) return <div class="empty">Loading…</div>
   if (!isNew && !food) return <div class="empty"><h2>Food not found</h2></div>
-  return <FoodForm key={param} food={food ?? null} barcode={param.startsWith('new-') ? param.slice(4) : null} />
+  return <FoodForm key={raw} food={food ?? null} barcode={param.startsWith('new-') ? param.slice(4) : null} toFavorites={flag === 'fav'} />
 }
 
-function FoodForm({ food, barcode }: { food: Food | null; barcode: string | null }) {
+function FoodForm({ food, barcode, toFavorites = false }: { food: Food | null; barcode: string | null; toFavorites?: boolean }) {
   const [name, setName] = useState(food?.name ?? '')
   const [brand, setBrand] = useState(food?.brand ?? '')
   const [code, setCode] = useState(food?.barcode ?? barcode ?? '')
@@ -774,7 +789,11 @@ function FoodForm({ food, barcode }: { food: Food | null; barcode: string | null
       portions: list,
     }
     const id = await saveFood(draft)
-    if (food) history.back()
+    if (toFavorites) {
+      const saved = await db.foods.get(id)
+      if (saved) await setFavorite(saved, true)
+      go('favorites', undefined, true)
+    } else if (food) history.back()
     else go('food-item', id, true)
   }
 
@@ -855,7 +874,7 @@ function FoodForm({ food, barcode }: { food: Food | null; barcode: string | null
       </section>
 
       <button class="btn primary green" disabled={!valid || busy}>
-        {food ? 'Save food' : 'Save and log'}
+        {food ? 'Save food' : toFavorites ? 'Save to favorites' : 'Save and log'}
       </button>
       {food && (
         <button type="button" class={`btn ${confirm ? 'danger' : 'ghost'}`} onClick={onDelete}>

@@ -56,9 +56,12 @@ downloads.
   per meal and day. Recent foods remember the amount you had last time, for one-tap
   logging. Quick add takes just calories. An empty meal offers to copy the same meal
   from the day before.
-- **Favorites:** star a food on its page. Favorites sit at the top of Add food with
-  one-tap logging at the amount you had last time; foods you eat often but haven't
-  starred are suggested underneath.
+- **Favorites:** your go-to foods, kept without logging anything. Food → Favorites lets
+  you scan one product after another (the camera stays open, and each scan is added with
+  a short confirmation), search, or enter a food from its label. You can also star a
+  food on its page. Favorites sit at the top of Add food with one-tap logging at the
+  amount you had last time, and first in the meal builder, which can scan too. Foods
+  you eat often but haven't starred are suggested underneath.
 - **Meals:** combine foods into a saved meal (Add food → Create a meal), with the amounts
   you usually have. One tap logs the whole meal as a single row on the day; open it to
   untick what you skipped or change an amount just for that time. A logged meal keeps

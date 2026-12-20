@@ -24,6 +24,8 @@ import { go, href } from '../lib/router'
 import { useOnline } from '../lib/device'
 import type { Food, FoodLogEntry, LoggedItem } from '../db/types'
 import { MealPicker, Thumb } from './Food'
+import { Scanner } from './Scan'
+import { IconScan } from '../icons'
 
 /* ---------- Shared pieces ---------- */
 
@@ -266,6 +268,7 @@ function MealForm({ meal }: { meal: SavedMeal | null }) {
 
 function IngredientPicker({ onPick, added }: { onPick: (food: Food, amount: AmountState) => void; added: Set<string> }) {
   const [q, setQ] = useState('')
+  const [scanning, setScanning] = useState(false)
   const [remote, setRemote] = useState<{ q: string; state: 'loading' | 'done' | 'error'; items: OffProduct[]; error?: string } | null>(null)
   const online = useOnline()
   const favorites = useLive(favoriteFoods, [], [] as Food[])
@@ -316,10 +319,24 @@ function IngredientPicker({ onPick, added }: { onPick: (food: Food, amount: Amou
         <b>Add ingredient</b>
       </div>
       <form class="search-row" onSubmit={searchOff}>
-        <input type="search" placeholder="Search foods" value={q} onInput={(e) => setQ(e.currentTarget.value)} enterKeyHint="search" aria-label="Search foods" autoFocus />
+        <input type="search" placeholder="Search foods" value={q} onInput={(e) => setQ(e.currentTarget.value)} enterKeyHint="search" aria-label="Search foods" />
+        <button type="button" class={`btn scan-btn${scanning ? ' primary' : ' primary green'}`} onClick={() => setScanning(!scanning)} aria-pressed={scanning} aria-label={scanning ? 'Stop scanning' : 'Scan a barcode'}>
+          {scanning ? '×' : <IconScan />}
+        </button>
       </form>
 
-      {typing ? (
+      {scanning && (
+        <Scanner
+          onFood={async (id) => {
+            const food = await db.foods.get(id)
+            if (food) pick(food)
+          }}
+          createSuffix={null}
+          createHint="Save it from its label first (Food → Favorites → Create a food), then add it here."
+        />
+      )}
+
+      {scanning ? null : typing ? (
         <section class="stack">
           <div class="list">{local.map((f) => row(f))}</div>
           {q.trim().length >= 2 && (remote?.q !== q.trim() || remote.state === 'error') && (

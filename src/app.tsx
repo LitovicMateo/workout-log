@@ -12,12 +12,14 @@ import { History, Today } from './views/Activities'
 import { Trends } from './views/Trends'
 import { FoodAdd, FoodDay, FoodEdit, FoodItem } from './views/Food'
 import { MealEdit, MealLog, MealsList } from './views/Meals'
+import { Favorites } from './views/Favorites'
 import { Scan } from './views/Scan'
 import { RoutineEditor, Train } from './views/Train'
 import { WorkoutView } from './views/WorkoutView'
 import { ExerciseDetail, ExercisePicker } from './views/Exercises'
 import { CardioForm, cardioTitle } from './views/CardioForm'
 import { adjustRest, stopRest, useRest } from './lib/rest'
+import { useThemeColor } from './lib/theme'
 import { IconFood, IconHistory, IconSettings, IconToday, IconTrain } from './icons'
 
 const TABS: { route: Route; label: string; Icon: ComponentType }[] = [
@@ -44,6 +46,7 @@ const TITLES: Record<Route, string> = {
   'food-entry': 'Edit entry',
   'food-edit': 'Food',
   meals: 'Meals',
+  favorites: 'Favorites',
   'meal-edit': 'Edit meal',
   'meal-log': 'Log meal',
 }
@@ -61,6 +64,7 @@ const PARENT: Partial<Record<Route, Route>> = {
   'food-entry': 'food',
   'food-edit': 'food',
   meals: 'food',
+  favorites: 'food',
   'meal-edit': 'food',
   'meal-log': 'food',
 }
@@ -95,13 +99,14 @@ function Shell({ auth, sync }: { auth: SignedIn; sync: boolean }) {
   const parent = PARENT[route]
   const sub = !!parent
   const tab: Route = parent ?? route
+  useThemeColor(tab)
   const title =
     route === 'cardio'
       ? cardioTitle(param)
       : route === 'exercises' && param
         ? 'Add exercises'
         : route === 'food-edit'
-          ? param?.startsWith('new') ? 'New food' : 'Edit food'
+          ? param?.startsWith('new') ? (param.endsWith('~fav') ? 'New favorite' : 'New food') : 'Edit food'
           : route === 'meal-edit'
           ? param === 'new' ? 'New meal' : 'Edit meal'
           : route === 'food-entry' && param === 'quick'
@@ -156,6 +161,7 @@ function Shell({ auth, sync }: { auth: SignedIn; sync: boolean }) {
         {route === 'food-entry' && param && <FoodItem key={param} entryId={param} />}
         {route === 'food-edit' && param && <FoodEdit key={param} param={param} />}
         {route === 'meals' && <MealsList />}
+        {route === 'favorites' && <Favorites />}
         {route === 'meal-edit' && param && <MealEdit key={param} param={param} />}
         {route === 'meal-log' && param && <MealLog key={param} recipeId={param} />}
       </main>

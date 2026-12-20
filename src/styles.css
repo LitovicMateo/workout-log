@@ -1,10 +1,12 @@
 :root {
   color-scheme: light dark;
-  --bg: #ffffff;
+  --bg: #ffffff;       /* surfaces: cards, buttons, fields */
+  --page: #f2f4f8;     /* behind the cards */
   --ink: #111317;
   --muted: #5b616a;
   --line: #e3e5e9;
-  --panel: #f4f5f7;
+  --panel: #f0f2f5;
+  --violet: #7a5af8;
   --red: #e6261f;
   --blue: #0a5cff;
   --green: #00a05a;
@@ -17,11 +19,13 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e1116;
+    --bg: #161b22;
+    --page: #0b0e13;
     --ink: #eef0f3;
     --muted: #9aa3ad;
-    --line: #262c35;
-    --panel: #161b22;
+    --line: #29303a;
+    --panel: #1f262f;
+    --violet: #9b85ff;
     --blue: #4d8bff;
     --green: #2cc47e;
   }
@@ -31,7 +35,7 @@
 html, body { height: 100%; }
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--page);
   color: var(--ink);
   font: 16px/1.5 Figtree, system-ui, -apple-system, 'Segoe UI', sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -507,3 +511,65 @@ a.tile.link:active { background: var(--panel); }
 }
 .ing-check { width: 22px; height: 22px; accent-color: var(--green); flex: none; }
 .meal-totals { display: grid; gap: 10px; }
+
+/* ---------- Colour ----------
+   Each tab washes the top of the page in its own colour (--wash), fading into the page.
+   Cards are white panels on that tinted page. The phone's status bar follows the wash
+   (see useThemeColor in app.tsx). */
+.shell { --wash: var(--amber); --top: color-mix(in srgb, var(--wash) 17%, var(--page)); background: linear-gradient(180deg, var(--top) 0, var(--page) 340px) no-repeat, var(--page); }
+.tone-train { --wash: var(--red); }
+.tone-food { --wash: var(--green); }
+.tone-history { --wash: var(--blue); }
+@media (prefers-color-scheme: dark) {
+  .shell { --top: color-mix(in srgb, var(--wash) 20%, var(--page)); }
+}
+.top { background: color-mix(in srgb, var(--top) 94%, transparent); }
+.top h1 { color: color-mix(in srgb, var(--wash) 30%, var(--ink)); }
+.tone-today .top h1 { color: var(--ink); }
+
+.card { background: var(--bg); border-color: transparent; box-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 8px rgba(16, 24, 40, .04); }
+@media (prefers-color-scheme: dark) { .card { border-color: var(--line); box-shadow: none; } }
+.card.warn { background: color-mix(in srgb, var(--amber) 14%, var(--bg)); border-color: var(--amber); }
+.result { background: var(--bg); }
+.empty { background: color-mix(in srgb, var(--bg) 55%, transparent); border-color: color-mix(in srgb, var(--wash) 35%, var(--line)); }
+
+/* Lists on the page read as one card. */
+.list:has(> .food-row, > .ing-row, > .row) { background: var(--bg); border-radius: 16px; padding: 0 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); }
+.card .list { background: none; padding: 0; box-shadow: none; border-radius: 0; }
+@media (prefers-color-scheme: dark) { .list:has(> .food-row, > .ing-row, > .row) { border: 1px solid var(--line); box-shadow: none; } }
+.list > .row:last-child { border-bottom: 0; }
+
+/* Fields are white on the tinted page and on cards alike. */
+.field input, .field select, .field textarea, .search-row input, .portion-row input, .ing-amount input, .ing-amount select { background: var(--bg); }
+.card .field input, .card .field select, .card .field textarea, .card .portion-row input { background: var(--panel); border-color: transparent; }
+.segmented { background: color-mix(in srgb, var(--ink) 7%, var(--page)); }
+.list-title { color: color-mix(in srgb, var(--wash) 55%, var(--ink)); }
+.tone-today .list-title { color: var(--muted); }
+
+/* Tab bar: the current tab sits on a pill of its colour. */
+.tab-today { --tab-c: var(--ink); --tab-p: var(--amber); }
+.tab svg { width: 56px; height: 30px; padding: 3px 16px; border-radius: 999px; transition: background .2s; }
+.tab.on svg { background: color-mix(in srgb, var(--tab-p, var(--tab-c)) 20%, transparent); }
+
+/* Meals each get a colour. */
+.meal-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--meal-c); }
+.meal-breakfast { --meal-c: var(--amber); }
+.meal-lunch { --meal-c: var(--green); }
+.meal-dinner { --meal-c: var(--blue); }
+.meal-snack { --meal-c: var(--violet); }
+.meal { border-top: 3px solid var(--meal-c); }
+
+/* Favorites */
+.food-actions .btn { padding: 0 8px; gap: 6px; }
+.star-ico, .star-mark.on { color: var(--amber); }
+.star-mark { flex: none; color: var(--muted); display: grid; place-items: center; width: 40px; height: 40px; }
+.star-mark.on svg path { fill: currentColor; }
+.chip { background: var(--bg); }
+.btn.scan-btn { width: 52px; padding: 0; flex: none; font-size: 24px; }
+.vf-flash {
+  position: absolute; left: 50%; top: 18px; transform: translateX(-50%); max-width: calc(100% - 32px);
+  padding: 8px 14px; border-radius: 999px; background: var(--green); color: #fff; font-weight: 800; font-size: 15px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 20px -6px rgba(0,0,0,.5);
+  animation: flash 2.4s ease forwards;
+}
+@keyframes flash { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
